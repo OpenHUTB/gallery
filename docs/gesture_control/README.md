@@ -77,6 +77,7 @@ python main.py --device 0 --hover-altitude 2.0 --initial-yaw 180 --max-velocity 
 | `--max-altitude` | 8.0 | 最大飞行高度（m） |
 | `--max-radius` | 15.0 | 最大水平飞行半径（m） |
 | `--vote-window` | 5 | 手势多数表决窗口帧数 |
+| `--lost-hover-delay` | 2.0 | 连续无手超过该秒数自动悬停，设为 0 关闭 |
 
 ## 5. 手势对照表
 
@@ -85,8 +86,8 @@ python main.py --device 0 --hover-altitude 2.0 --initial-yaw 180 --max-velocity 
 | ID | 手势 | 动作要领 | 无人机响应 |
 | --- | --- | --- | --- |
 | 0 | Stop | 四指微弯的「停」手势（参见原仓库 README 示例图） | 速度归零、悬停 |
-| 1 | Up | 仅食指竖直向上 | 上升 0.6 m |
-| 2 | Down | 仅食指竖直向下 | 下降 0.6 m |
+| 1 | Up | 仅食指竖直向上 | 以 1.2 m/s 持续上升 |
+| 2 | Down | 仅食指竖直向下 | 以 1.2 m/s 持续下降 |
 | 3 | Left | 食指水平朝左 | 向左平移 |
 | 4 | Right | 食指水平朝右 | 向右平移 |
 | 5 | Front | 五指张开朝镜头前推 | 向前加速 |
@@ -113,6 +114,10 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 
 ![Pointer 旋转](./image/04_pointer_rotate.png)
 
+手势丢失超时保护触发（画面红字 `LOST: HOVERING`，无人机悬停）：
+
+![手势丢失超时保护](./image/05_lost_hover.png)
+
 ## 7. 相对原仓库的改进
 
 1. **统一入口与路径自适应**：以 `main.py` 一键运行，模型、标签均按 `__file__` 定位，不再依赖当前工作目录或外部 `PYTHONPATH`。
@@ -120,6 +125,8 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 3. **安全飞行包络**：起飞后先爬升到 2 m 并转向空旷方向（使用与手势控制一致的 `moveByVelocityZAsync` 速度接口，规避学校定制版位置控制器偶发不响应的问题），避免贴地碰撞与正面撞墙；飞行中限制水平速度 `v = clip(v + Δv, -v_max, v_max)`，当离地高度超过 `h_max` 或水平半径超过 `r_max` 时自动覆盖为 `Stop` 指令悬停，并在画面显示 `SAFETY LIMIT` 提示。
 4. **控制器缺陷修复**：修正原 `airsim_controller.py` 中 `current_y_vel` 误取 `x_val` 导致左右轴速度错误的问题；`np.math.pi` 改为 `math.pi`；退出时先 `hoverAsync()` 再释放 API 控制。
 5. **运行信息可视化**：实时显示 FPS、手势名、指尖轨迹和安全状态；退出时打印飞行时长、安全干预次数与最终坐标。
+6. **手势丢失超时保护**：无手时间超过 `--lost-hover-delay`（默认 2.0 s）时调用 `cancelLastTask()` + `hoverAsync()` 让无人机悬停，画面显示红字 `LOST: HOVERING`；重新识别到手后自动恢复控制，避免手离开镜头后飞机继续漂移。
+7. **帧率解耦的速度平滑**：把原代码每帧固定 `+1 m/s` 的阶跃加速改为基于真实时间间隔 `Δt` 的一阶响应与加速度限幅，在 15 FPS 与 60 FPS 下得到一致的速度曲线，飞行更平顺。
 
 ## 8. 关键原理
 
@@ -129,7 +136,13 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 
   得到 42 维特征输入 `keypoint_classifier.tflite`，输出 8 类静态手势。
 - **指尖轨迹分类**：连续 16 帧记录食指指尖坐标，同样转为相对归一化坐标构成 32 维特征，输入 `point_history_classifier.tflite` 判断顺/逆时针旋转。
-- **速度控制**：`moveByVelocityZAsync(vx, vy, z, 0.1, MaxDegreeOfFreedom, YawMode(True, yaw))`，其中每帧根据手势对速度做增量或 0.5 倍衰减，再由安全包络限幅。
+- **速度控制**：每帧间隔 `Δt = t_k - t_{k-1}`（钳制到 0.01~0.2 s），先由手势给出目标速度 `v*`，再做一阶响应并按加速度上限限幅：
+
+  `α = Δt / (τ + Δt)`，`Δv = clip(α(v* - v_{k-1}), -a·Δt, a·Δt)`，`v_k = v_{k-1} + Δv`
+
+  其中 `τ = 0.12 s`、水平 `a = 4.0 m/s²`、垂直 `a = 2.0 m/s²`。AirSim 的 Z 轴向下为正，故上升时目标垂直速度为 `-1.2 m/s`，换算成短周期目标高度 `z_target = z + v_z·T`（`T = 0.1 s`）后调用 `moveByVelocityZAsync(vx, vy, z_target, T, MaxDegreeOfFreedom, YawMode(True, yaw))`。这样加速度只与真实时间有关，不受摄像头帧率波动影响。
+
+- **手势丢失判定**：记录最近一次检测到手的时间 `t_last`，若 `t - t_last ≥ T_lost` 则进入悬停状态且不再下发手势速度；检测到手时重置 `t_last` 并退出悬停状态。
 
 ## 9. 常见问题
 
