@@ -13,6 +13,8 @@ Improvements over the original ``gesture_controller.py``:
     5. Bug fixes in ``airsim_controller.py`` (y-axis velocity, math.pi, clean release).
     6. Lost-hand timeout: hover automatically when no hand is seen for a while.
     7. Frame-rate independent velocity shaping (acceleration limit + low-pass).
+    8. Gesture switch cooldown and rate-limited yaw command.
+    9. Per-frame flight logger (CSV) for plotting speed / altitude curves.
 
 Usage:
     python main.py
@@ -77,6 +79,8 @@ MAX_RADIUS = 15.0
 VOTE_WINDOW = 5
 HISTORY_LENGTH = 16
 LOST_HOVER_DELAY = 2.0
+SWITCH_COOLDOWN = 0.3
+DEFAULT_LOG_PATH = MODULE_DIR / "logs" / "flight_log.csv"
 
 
 def get_args():
@@ -107,6 +111,14 @@ def get_args():
     parser.add_argument(
         "--lost-hover-delay", type=float, default=LOST_HOVER_DELAY,
         help="seconds without a hand before auto-hover; 0 disables it"
+    )
+    parser.add_argument(
+        "--switch-cooldown", type=float, default=SWITCH_COOLDOWN,
+        help="minimum seconds between two different gesture commands; 0 disables it"
+    )
+    parser.add_argument(
+        "--log-path", type=str, default=str(DEFAULT_LOG_PATH),
+        help="CSV path for per-frame flight log; empty string disables logging"
     )
     return parser.parse_args()
 
@@ -328,10 +340,30 @@ def main():
     sign_history = deque(maxlen=max(args.vote_window, 1))
     safety_hits = 0
     lost_hovers = 0
+    switch_count = 0
     last_seen_time = time.time()
     lost_hover_active = False
     last_frame_time = time.monotonic()
     start_time = time.time()
+
+    # Improvement: debounce gesture switches so a single misclassification
+    # cannot immediately change the active command.
+    active_instruction = "Stop"
+    last_switch_time = 0.0
+
+    # Improvement: per-frame flight log for quantitative evaluation.
+    log_file = None
+    log_writer = None
+    if args.log_path:
+        log_path = Path(args.log_path)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_file = open(log_path, "w", newline="", encoding="utf-8")
+        log_writer = csv.DictWriter(log_file, fieldnames=[
+            "t", "state", "gesture", "cmd_vx", "cmd_vy", "cmd_vz", "cmd_yaw",
+            "real_vx", "real_vy", "real_vz", "altitude", "fps",
+        ])
+        log_writer.writeheader()
+        print("Flight log:", log_path, flush=True)
 
     print("Gesture control running. Press ESC to land and exit.")
     while True:
@@ -362,6 +394,8 @@ def main():
             last_seen_time = time.time()
             if lost_hover_active:
                 lost_hover_active = False
+                active_instruction = "Stop"
+                last_switch_time = 0.0
                 print("Gesture recovered, resuming control.")
             for hand_landmarks, handedness in zip(
                     results.multi_hand_landmarks, results.multi_handedness):
@@ -405,15 +439,28 @@ def main():
                 else:
                     instruction = keypoint_labels[stable_sign_id]
 
-                # Improvement: enforce a safe flight envelope.
+                # Improvement: enforce a safe flight envelope (bypasses cooldown).
                 position = controller.client.getMultirotorState().kinematics_estimated.position
                 warning = check_safety_bounds(
                     position, args.max_altitude, args.max_radius)
                 if warning:
                     instruction = "Stop"
                     safety_hits += 1
+                    active_instruction = "Stop"
+                    last_switch_time = time.time()
+                    state = "SAFETY_STOP"
+                else:
+                    # Improvement: a new gesture must persist past the cooldown.
+                    now_t = time.time()
+                    if (instruction != active_instruction
+                            and (args.switch_cooldown <= 0
+                                 or now_t - last_switch_time >= args.switch_cooldown)):
+                        active_instruction = instruction
+                        last_switch_time = now_t
+                        switch_count += 1
+                    state = "CONTROL"
 
-                controller.handle_gesture(instruction, quad_vel, dt)
+                controller.handle_gesture(active_instruction, quad_vel, dt)
         else:
             point_history.append([0, 0])
             sign_history.clear()
@@ -425,11 +472,15 @@ def main():
                     lost_hover_active = True
                     lost_hovers += 1
                     print("No hand for %.1f s: hovering." % lost_seconds)
+                active_instruction = "Stop"
+                state = "LOST_HOVER"
                 draw_overlay_text(
                     debug_image, "LOST: HOVERING (%.1fs)" % lost_seconds,
                     60, color=(0, 0, 255))
             else:
                 controller.smooth_decay(quad_vel, dt)
+                active_instruction = "Stop"
+                state = "DECAY"
                 draw_overlay_text(
                     debug_image, "No gesture detected (%.1fs)" % lost_seconds, 60)
 
@@ -440,6 +491,23 @@ def main():
                 debug_image, "SAFETY LIMIT: " + warning, 120,
                 scale=0.8, color=(0, 0, 255))
 
+        if log_writer is not None:
+            pos = controller.client.getMultirotorState().kinematics_estimated.position
+            log_writer.writerow({
+                "t": round(time.time() - start_time, 3),
+                "state": state,
+                "gesture": active_instruction,
+                "cmd_vx": round(controller.vx, 3),
+                "cmd_vy": round(controller.vy, 3),
+                "cmd_vz": round(controller.vz, 3),
+                "cmd_yaw": round(controller.yaw, 2),
+                "real_vx": round(quad_vel.x_val, 3),
+                "real_vy": round(quad_vel.y_val, 3),
+                "real_vz": round(quad_vel.z_val, 3),
+                "altitude": round(-pos.z_val, 3),
+                "fps": round(fps, 1),
+            })
+
         cv.imshow("Hand Gesture Recognition", debug_image)
 
     # Clean shutdown: hover, release API control, close windows
@@ -447,9 +515,12 @@ def main():
     cap.release()
     hands.close()
     cv.destroyAllWindows()
+    if log_file is not None:
+        log_file.close()
     final = controller.client.getMultirotorState().kinematics_estimated.position
-    print("Session finished in %.1f s, safety interventions: %d, lost-hand hovers: %d"
-          % (time.time() - start_time, safety_hits, lost_hovers))
+    print("Session finished in %.1f s, safety interventions: %d, "
+          "lost-hand hovers: %d, gesture switches: %d"
+          % (time.time() - start_time, safety_hits, lost_hovers, switch_count))
     print("Final position: x=%.2f, y=%.2f, z=%.2f"
           % (final.x_val, final.y_val, final.z_val))
 
