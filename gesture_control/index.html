@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../img/favicon.ico" rel="shortcut icon"/>
+<title>手势控制无人机 - OpenHUTB 文档模板</title>
+<link href="../css/theme.css" rel="stylesheet"/>
+<link href="../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "\u624b\u52bf\u63a7\u5236\u65e0\u4eba\u673a";
+        var mkdocs_page_input_path = "gesture_control/README.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href=".."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mkdocs/">mkdocs简介</a>
+</li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal current" href="#">手势控制无人机</a>
+<ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-运行环境">1. 运行环境</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-仓库目录结构">2. 仓库目录结构</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-安装步骤">3. 安装步骤</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-运行方法">4. 运行方法</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#5-手势对照表">5. 手势对照表</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#6-运行效果图">6. 运行效果图</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#7-相对原仓库的改进">7. 相对原仓库的改进</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#8-关键原理">8. 关键原理</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#9-常见问题">9. 常见问题</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#10-来源">10. 来源</a>
+</li>
+</ul>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
+<li class="breadcrumb-item active">手势控制无人机</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/gesture_control/README.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="基于-mediapipe-手势识别的-airsim-无人机手势控制">基于 MediaPipe 手势识别的 AirSim 无人机手势控制</h1>
+<p>本模块在开源项目 <a href="https://github.com/chwee/AutonomusDroneHandGestureProject">chwee/AutonomusDroneHandGestureProject</a> 的基础上复现并改进，使用摄像头实时识别右手手势，通过 AirSim Python API 控制 Blocks 场景中的多旋翼无人机完成起飞、悬停、升降、平移与旋转。</p>
+<h2 id="1-运行环境">1. 运行环境</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>版本 / 说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作系统</td>
+<td>Windows 10 / 11</td>
+</tr>
+<tr>
+<td>仿真器</td>
+<td>AirSim 1.8.1（学校定制版 <code>Blocks</code> 场景，<code>run.bat</code> / <code>.exe</code> 启动）</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.10（推荐，MediaPipe 0.10.20 需要 3.9+）</td>
+</tr>
+<tr>
+<td>主要依赖</td>
+<td>见 <code>src/gesture_control/requirements.txt</code></td>
+</tr>
+<tr>
+<td>硬件</td>
+<td>普通笔记本摄像头 + 独立显卡（建议 4 GB 显存以上）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-仓库目录结构">2. 仓库目录结构</h2>
+<p>按照仓库约定，代码位于 <code>src/</code>，文档位于 <code>docs/</code>：</p>
+<div class="highlight"><pre><span></span><code>.
+├── src/gesture_control/             # 模块源代码
+│   ├── main.py                      # 一键运行入口
+│   ├── airsim_controller.py         # AirSim 飞行控制与手势指令映射
+│   ├── KeyController.py             # 键盘备用控制（pynput）
+│   ├── requirements.txt             # 依赖版本清单
+│   ├── airsim_functions/orbit.py    # 原项目的绕飞辅助模块
+│   ├── utils/cvfpscalc.py           # FPS 计算
+│   └── model/
+│       ├── keypoint_classifier/     # 21 点手势分类 TFLite 模型与标签
+│       └── point_history_classifier/# 指尖轨迹（顺/逆时针）TFLite 模型与标签
+└── docs/
+    ├── index.md                     # 文档首页（含本模块入口）
+    └── gesture_control/             # 本模块在线文档，与 src 下文件夹同名
+        ├── README.md                # 本说明文档
+        └── image/                   # 运行效果图
+</code></pre></div>
+<h2 id="3-安装步骤">3. 安装步骤</h2>
+<ol>
+<li>启动学校提供的 AirSim 1.8.1 <code>Blocks</code> 场景，等待左上角出现 <code>Asset database ready!</code>。</li>
+<li>准备 Python 3.10 虚拟环境并安装依赖：</li>
+</ol>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
+.venv<span class="se">\S</span>cripts<span class="se">\a</span>ctivate.bat
+pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
+</code></pre></div>
+<ol>
+<li>准备 <code>airsim</code> Python 客户端（二选一）：</li>
+<li>使用学校解压目录自带的 <code>PythonClient/airsim</code> 文件夹，将其放在 <code>src/</code> 同级或 <code>src/gesture_control/</code> 的上一级目录；</li>
+<li>或将 <code>airsim</code> 客户端文件夹复制到 <code>AIRSIM_CLIENT_PATH</code> 指定的位置。</li>
+</ol>
+<p><code>main.py</code> 会自动查找 <code>airsim</code> 客户端，无需额外设置 <code>PYTHONPATH</code>。</p>
+<h2 id="4-运行方法">4. 运行方法</h2>
+<p>保持 AirSim 窗口开启，在 <code>src/gesture_control/</code> 目录下执行：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py
+</code></pre></div>
+<p>程序会依次完成：连接 AirSim → 起飞 → 爬升至安全悬停高度（默认 2 m）→ 转向空旷方向（默认 yaw 180°）→ 打开摄像头并弹出 <code>Hand Gesture Recognition</code> 窗口。按 <strong>ESC</strong> 退出，程序自动悬停并释放 API 控制。</p>
+<p>可选参数：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py<span class="w"> </span>--device<span class="w"> </span><span class="m">0</span><span class="w"> </span>--hover-altitude<span class="w"> </span><span class="m">2</span>.0<span class="w"> </span>--initial-yaw<span class="w"> </span><span class="m">180</span><span class="w"> </span>--max-velocity<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-altitude<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-radius<span class="w"> </span><span class="m">15</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--device</code></td>
+<td>0</td>
+<td>摄像头编号</td>
+</tr>
+<tr>
+<td><code>--hover-altitude</code></td>
+<td>2.0</td>
+<td>起飞后爬升高度（m）</td>
+</tr>
+<tr>
+<td><code>--initial-yaw</code></td>
+<td>180.0</td>
+<td>起飞后转向角度（°），设为 0 可关闭</td>
+</tr>
+<tr>
+<td><code>--max-velocity</code></td>
+<td>8.0</td>
+<td>水平速度上限（m/s）</td>
+</tr>
+<tr>
+<td><code>--max-altitude</code></td>
+<td>8.0</td>
+<td>最大飞行高度（m）</td>
+</tr>
+<tr>
+<td><code>--max-radius</code></td>
+<td>15.0</td>
+<td>最大水平飞行半径（m）</td>
+</tr>
+<tr>
+<td><code>--vote-window</code></td>
+<td>5</td>
+<td>手势多数表决窗口帧数</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-手势对照表">5. 手势对照表</h2>
+<p>模型使用<strong>右手</strong>的 21 个关键点训练，请右手手掌正对摄像头、距离 30~50 cm、保持光线充足。</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>手势</th>
+<th>动作要领</th>
+<th>无人机响应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Stop</td>
+<td>四指微弯的「停」手势（参见原仓库 README 示例图）</td>
+<td>速度归零、悬停</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Up</td>
+<td>仅食指竖直向上</td>
+<td>上升 0.6 m</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Down</td>
+<td>仅食指竖直向下</td>
+<td>下降 0.6 m</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Left</td>
+<td>食指水平朝左</td>
+<td>向左平移</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Right</td>
+<td>食指水平朝右</td>
+<td>向右平移</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Front</td>
+<td>五指张开朝镜头前推</td>
+<td>向前加速</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Back</td>
+<td>五指微曲回收</td>
+<td>向后减速</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Pointer</td>
+<td>食指伸出并画圈</td>
+<td>顺时针 / 逆时针旋转</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>识别窗口左上角显示 <code>Hand Gesture: xxx</code> 即表示分类成功；<code>Pointer</code> 状态下还会显示 <code>Finger history: Clockwise / Anticlockwise</code> 及绿色指尖轨迹。</p>
+</blockquote>
+<h2 id="6-运行效果图">6. 运行效果图</h2>
+<p>环境连通（命令行与 AirSim 握手成功）：</p>
+<p><img alt="环境连通" src="image/01_environment.jpg"/></p>
+<p>Stop 手势悬停（<code>Right hand:Stop</code> + 21 点骨架）：</p>
+<p><img alt="Stop 悬停" src="image/02_stop.png"/></p>
+<p>Up 手势上升（<code>Right hand:Up</code>）：</p>
+<p><img alt="Up 上升" src="image/03_up.png"/></p>
+<p>Pointer 画圈旋转（<code>Right hand:Pointer</code> + 绿色指尖轨迹）：</p>
+<p><img alt="Pointer 旋转" src="image/04_pointer_rotate.png"/></p>
+<h2 id="7-相对原仓库的改进">7. 相对原仓库的改进</h2>
+<ol>
+<li><strong>统一入口与路径自适应</strong>：以 <code>main.py</code> 一键运行，模型、标签均按 <code>__file__</code> 定位，不再依赖当前工作目录或外部 <code>PYTHONPATH</code>。</li>
+<li><strong>手势多数表决防抖</strong>：对最近 <code>W</code> 帧分类结果取众数 <code>g_t = mode(g_{t-W+1}, ..., g_t)</code>，抑制单帧误识别造成的速度突变。</li>
+<li><strong>安全飞行包络</strong>：起飞后先爬升到 2 m 并转向空旷方向（使用与手势控制一致的 <code>moveByVelocityZAsync</code> 速度接口，规避学校定制版位置控制器偶发不响应的问题），避免贴地碰撞与正面撞墙；飞行中限制水平速度 <code>v = clip(v + Δv, -v_max, v_max)</code>，当离地高度超过 <code>h_max</code> 或水平半径超过 <code>r_max</code> 时自动覆盖为 <code>Stop</code> 指令悬停，并在画面显示 <code>SAFETY LIMIT</code> 提示。</li>
+<li><strong>控制器缺陷修复</strong>：修正原 <code>airsim_controller.py</code> 中 <code>current_y_vel</code> 误取 <code>x_val</code> 导致左右轴速度错误的问题；<code>np.math.pi</code> 改为 <code>math.pi</code>；退出时先 <code>hoverAsync()</code> 再释放 API 控制。</li>
+<li><strong>运行信息可视化</strong>：实时显示 FPS、手势名、指尖轨迹和安全状态；退出时打印飞行时长、安全干预次数与最终坐标。</li>
+</ol>
+<h2 id="8-关键原理">8. 关键原理</h2>
+<ul>
+<li><strong>手部关键点归一化</strong>：以手腕关键点 <code>p_0</code> 为基准，将 21 个点转换为相对坐标后按最大绝对分量归一化：</li>
+</ul>
+<p><code>p'_i = (p_i - p_0) / max_j(max(|x_j - x_0|, |y_j - y_0|))</code></p>
+<p>得到 42 维特征输入 <code>keypoint_classifier.tflite</code>，输出 8 类静态手势。
+- <strong>指尖轨迹分类</strong>：连续 16 帧记录食指指尖坐标，同样转为相对归一化坐标构成 32 维特征，输入 <code>point_history_classifier.tflite</code> 判断顺/逆时针旋转。
+- <strong>速度控制</strong>：<code>moveByVelocityZAsync(vx, vy, z, 0.1, MaxDegreeOfFreedom, YawMode(True, yaw))</code>，其中每帧根据手势对速度做增量或 0.5 倍衰减，再由安全包络限幅。</p>
+<h2 id="9-常见问题">9. 常见问题</h2>
+<ul>
+<li><strong>始终识别为 <code>Back</code></strong>：模型只用右手训练，请切换为右手并正对镜头。</li>
+<li><strong><code>No module named 'airsim'</code></strong>：确认已把学校目录中的 <code>airsim</code> 客户端文件夹放到 <code>src/</code> 同级或 <code>src/gesture_control/</code> 上一级目录，或安装 <code>msgpack==0.6.2</code>、<code>msgpack-rpc-python==0.4.1</code> 后使用官方客户端。</li>
+<li><strong>Windows + Python 3.10 下 <code>MultirotorClient()</code> 报 <code>PeriodicCallback</code> / <code>io_loop</code> 参数错误</strong>：旧版 <code>msgpackrpc</code> 与 tornado 5 接口不一致，需将 <code>msgpackrpc/loop.py</code> 中 <code>PeriodicCallback(callback, callback_time, self._ioloop)</code> 改为 <code>PeriodicCallback(callback, callback_time)</code>，并将 <code>msgpackrpc/transport/tcp.py</code> 中 <code>IOStream(..., io_loop=...)</code> 的 <code>io_loop</code> 参数去掉；同时设置 asyncio WindowsSelectorEventLoop 策略。</li>
+<li><strong>起飞后撞墙</strong>：调整 <code>--initial-yaw</code> 或按 AirSim 窗口 <code>Backspace</code> 重置场景后重新运行。</li>
+<li><strong>飞机起飞后不响应移动指令</strong>：多次重置后学校版 AirSim 的位置控制器可能失效，关闭并重新打开模拟器窗口即可恢复；本模块已改用速度接口并加入高度校验重试。</li>
+</ul>
+<h2 id="10-来源">10. 来源</h2>
+<ul>
+<li>原项目：<a href="https://github.com/chwee/AutonomusDroneHandGestureProject">chwee/AutonomusDroneHandGestureProject</a></li>
+<li>候选题目列表：<a href="https://openhutb.github.io/air_doc/third/used_by/">OpenHUTB AirSim 使用项目</a></li>
+<li>仿真环境：<a href="https://microsoft.github.io/AirSim/">Microsoft AirSim 1.8.1</a></li>
+</ul></div>
+</div>
+</div><footer>
+<div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
+<a class="btn btn-neutral float-left" href="../mkdocs/" title="mkdocs简介"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+</div>
+<hr/>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+<span><a href="../mkdocs/" style="color: #fcfcfc">« 前一页</a></span>
+</span>
+</div>
+<script src="../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "..";</script>
+<script src="../js/theme_extra.js"></script>
+<script src="../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../js/umlconvert.js"></script>
+<script src="../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>
