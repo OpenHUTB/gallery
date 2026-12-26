@@ -21,6 +21,7 @@
 ├── src/gesture_control/             # 模块源代码
 │   ├── main.py                      # 一键运行入口
 │   ├── airsim_controller.py         # AirSim 飞行控制与手势指令映射
+│   ├── plot_flight_log.py           # 飞行日志绘图脚本（速度/高度曲线）
 │   ├── KeyController.py             # 键盘备用控制（pynput）
 │   ├── requirements.txt             # 依赖版本清单
 │   ├── airsim_functions/orbit.py    # 原项目的绕飞辅助模块
@@ -32,7 +33,7 @@
     ├── index.md                     # 文档首页（含本模块入口）
     └── gesture_control/             # 本模块在线文档，与 src 下文件夹同名
         ├── README.md                # 本说明文档
-        └── image/                   # 运行效果图
+        └── image/                   # 运行效果图与飞行曲线
 ```
 
 ## 3. 安装步骤
@@ -60,7 +61,15 @@
 python main.py
 ```
 
-程序会依次完成：连接 AirSim → 起飞 → 爬升至安全悬停高度（默认 2 m）→ 转向空旷方向（默认 yaw 180°）→ 打开摄像头并弹出 `Hand Gesture Recognition` 窗口。按 **ESC** 退出，程序自动悬停并释放 API 控制。
+程序会依次完成：连接 AirSim → 起飞 → 爬升至安全悬停高度（默认 2 m）→ 转向空旷方向（默认 yaw 180°）→ 打开摄像头并弹出 `Hand Gesture Recognition` 窗口。按 **ESC** 退出，程序自动悬停并释放 API 控制，同时把逐帧飞行数据写入 `logs/flight_log.csv`。
+
+用绘图脚本生成速度/高度曲线（用于实验分析）：
+
+```bash
+python plot_flight_log.py
+```
+
+默认读取 `logs/flight_log.csv`，输出 `logs/flight_curves.png`；也可指定路径 `python plot_flight_log.py path/to/log.csv -o out.png`。
 
 可选参数：
 
@@ -78,6 +87,8 @@ python main.py --device 0 --hover-altitude 2.0 --initial-yaw 180 --max-velocity 
 | `--max-radius` | 15.0 | 最大水平飞行半径（m） |
 | `--vote-window` | 5 | 手势多数表决窗口帧数 |
 | `--lost-hover-delay` | 2.0 | 连续无手超过该秒数自动悬停，设为 0 关闭 |
+| `--switch-cooldown` | 0.3 | 两次不同手势指令之间的最小间隔（s），设为 0 关闭 |
+| `--log-path` | `logs/flight_log.csv` | 逐帧飞行日志 CSV 路径，留空则不记录 |
 
 ## 5. 手势对照表
 
@@ -118,6 +129,10 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 
 ![手势丢失超时保护](./image/05_lost_hover.png)
 
+飞行数据曲线（红色竖带为失联悬停区间，上图为指令/实测水平速度，中图为高度，下图为垂直速度与角速度）：
+
+![飞行数据曲线](./image/06_flight_curves.png)
+
 ## 7. 相对原仓库的改进
 
 1. **统一入口与路径自适应**：以 `main.py` 一键运行，模型、标签均按 `__file__` 定位，不再依赖当前工作目录或外部 `PYTHONPATH`。
@@ -127,6 +142,8 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 5. **运行信息可视化**：实时显示 FPS、手势名、指尖轨迹和安全状态；退出时打印飞行时长、安全干预次数与最终坐标。
 6. **手势丢失超时保护**：无手时间超过 `--lost-hover-delay`（默认 2.0 s）时调用 `cancelLastTask()` + `hoverAsync()` 让无人机悬停，画面显示红字 `LOST: HOVERING`；重新识别到手后自动恢复控制，避免手离开镜头后飞机继续漂移。
 7. **帧率解耦的速度平滑**：把原代码每帧固定 `+1 m/s` 的阶跃加速改为基于真实时间间隔 `Δt` 的一阶响应与加速度限幅，在 15 FPS 与 60 FPS 下得到一致的速度曲线，飞行更平顺。
+8. **手势切换冷却与角速度平滑**：新手势需保持稳定并超过冷却时间 `T_cool = 0.3 s` 才替换当前指令，安全越界时则立即覆盖为 `Stop`；偏航角速度同样做一阶响应与角加速度限幅（上限 `40°/s`、角加速度 `120°/s²`），抑制单帧误识别造成的突然甩头。
+9. **逐帧飞行日志与可视化**：主循环记录时间戳、状态、当前指令、指令/实测速度、高度与 FPS，退出时写入 CSV；配套 `plot_flight_log.py` 输出速度、高度、垂直速度与角速度曲线，便于定量分析控制效果。
 
 ## 8. 关键原理
 
@@ -143,8 +160,24 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
   其中 `τ = 0.12 s`、水平 `a = 4.0 m/s²`、垂直 `a = 2.0 m/s²`。AirSim 的 Z 轴向下为正，故上升时目标垂直速度为 `-1.2 m/s`，换算成短周期目标高度 `z_target = z + v_z·T`（`T = 0.1 s`）后调用 `moveByVelocityZAsync(vx, vy, z_target, T, MaxDegreeOfFreedom, YawMode(True, yaw))`。这样加速度只与真实时间有关，不受摄像头帧率波动影响。
 
 - **手势丢失判定**：记录最近一次检测到手的时间 `t_last`，若 `t - t_last ≥ T_lost` 则进入悬停状态且不再下发手势速度；检测到手时重置 `t_last` 并退出悬停状态。
+- **切换冷却**：设当前生效指令为 `g_active`，候选表决结果为 `g_t`，仅当 `g_t ≠ g_active` 且 `t - t_switch ≥ T_cool` 时更新 `g_active ← g_t`、`t_switch ← t`；安全包络触发时不受冷却限制，立即置为 `Stop`。
+- **角速度平滑**：`YawMode(True, ω)` 的第二个参数为角速度（°/s），对目标角速度 `ω*` 复用同样的一阶限幅：`Δω = clip(α_ω(ω* − ω), −a_ω·Δt, a_ω·Δt)`，其中 `τ_ω = 0.15 s`、`a_ω = 120°/s²`、`|ω*| ≤ 40°/s`。
 
-## 9. 常见问题
+## 9. 实测数据分析
+
+在学校版 AirSim 1.8.1 Blocks 场景中完成一组 42.3 s 的短时实测（370 帧，平均 8.9 FPS），统计如下：
+
+| 指标 | 数值 |
+| --- | --- |
+| 状态分布 | 正常控制 268 帧（72%）、失联悬停 91 帧、平滑衰减 11 帧 |
+| 实际下发指令 | `Stop` 245、`Anticlockwise` 43、`Up` 38、`Down` 27、`Front` 17 帧 |
+| 切换 / 失联 / 安全干预 | 18 次 / 1 次 / 0 次 |
+| 水平速度 | 指令峰值 7.96 m/s，实测峰值 5.24 m/s |
+| 飞行高度 | 1.81 m → −0.12 m（下降过程正常，未越界） |
+
+从 [飞行数据曲线](./image/06_flight_curves.png) 可见：粉色竖带内无手，指令与实测速度均为 0、高度保持不变，说明失联悬停生效；`Front` 段指令速度按加速度上限平滑爬升，实测速度因机体惯性滞后并平滑收敛，无阶跃突变；`Pointer` 画圈段角速度在 0 与 −40°/s 之间平滑切换，未出现瞬时甩头。
+
+## 10. 常见问题
 
 - **始终识别为 `Back`**：模型只用右手训练，请切换为右手并正对镜头。
 - **`No module named 'airsim'`**：确认已把学校目录中的 `airsim` 客户端文件夹放到 `src/` 同级或 `src/gesture_control/` 上一级目录，或安装 `msgpack==0.6.2`、`msgpack-rpc-python==0.4.1` 后使用官方客户端。
@@ -152,7 +185,7 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 - **起飞后撞墙**：调整 `--initial-yaw` 或按 AirSim 窗口 `Backspace` 重置场景后重新运行。
 - **飞机起飞后不响应移动指令**：多次重置后学校版 AirSim 的位置控制器可能失效，关闭并重新打开模拟器窗口即可恢复；本模块已改用速度接口并加入高度校验重试。
 
-## 10. 来源
+## 11. 来源
 
 - 原项目：[chwee/AutonomusDroneHandGestureProject](https://github.com/chwee/AutonomusDroneHandGestureProject)
 - 候选题目列表：[OpenHUTB AirSim 使用项目](https://openhutb.github.io/air_doc/third/used_by/)
