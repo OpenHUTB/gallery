@@ -41,7 +41,12 @@ class SimpleTerminalController:
                  verbatim: bool = True,
                  maxmin_velocity: float = 4, # increased
                  drive_type: airsim.DrivetrainType = airsim.DrivetrainType.ForwardOnly,
-                 client: airsim.MultirotorClient = None):
+                 client: airsim.MultirotorClient = None,
+                 max_accel: float = 4.0,
+                 vert_accel: float = 2.0,
+                 climb_rate: float = 1.2,
+                 tau: float = 0.12,
+                 cmd_duration: float = 0.1):
         # Should this class print to terminal
         self.verbatim = verbatim
         self.DriveType = drive_type
@@ -60,6 +65,18 @@ class SimpleTerminalController:
         self.nav = None
 
         self.maxmin_vel = maxmin_velocity
+        # Frame-rate independent command shaping
+        self.max_accel = max_accel
+        self.vert_accel = vert_accel
+        self.climb_rate = climb_rate
+        self.tau = tau
+        self.cmd_duration = cmd_duration
+
+    def _smooth_axis(self, current_cmd, desired, max_accel, dt, alpha):
+        """First-order response, then cap the change by the acceleration limit."""
+        smooth_step = alpha * (desired - current_cmd)
+        step = max_accel * dt
+        return current_cmd + float(np.clip(smooth_step, -step, step))
 
     def confirm_connection(self):
         self.client.confirmConnection()
@@ -201,52 +218,43 @@ class SimpleTerminalController:
         angle = np.arctan2(dy, dx) * 180 / math.pi
         return angle
 
-    def handle_gesture(self, gesture, quad_vel):
+    def handle_gesture(self, gesture, quad_vel, dt=0.05):
+        """Map one stable gesture to a rate-limited velocity command.
 
+        ``dt`` is the real time since the previous command. Acceleration is
+        capped at ``max_accel * dt`` so the drone responds the same way at
+        15 FPS and at 30 FPS.
+        """
         self.client.cancelLastTask()
         self.client.enableApiControl(True)
 
+        dt = float(np.clip(dt, 0.01, 0.2))
+        alpha = dt / (self.tau + dt)
         z = self.client.getMultirotorState().kinematics_estimated.position.z_val
-
-        current_x_vel = quad_vel.x_val
-        current_y_vel = quad_vel.y_val
 
         # velocity = 0 if gesture = stop
         if gesture == 'Stop':
-            self.vx = 0
-            self.vy = 0
-            self.yaw =0
-
+            self.vx = 0.0
+            self.vy = 0.0
+            self.vz = 0.0
+            self.yaw = 0.0
         else:
-            # handle changes in height
-            if gesture == 'Up':
-                z = z - 0.6
-            elif gesture == 'Down':
-                z = z + 0.6
+            desired_vx = (self.maxmin_vel if gesture == 'Front'
+                          else (-self.maxmin_vel if gesture == 'Back' else 0.0))
+            desired_vy = (self.maxmin_vel if gesture == 'Right'
+                          else (-self.maxmin_vel if gesture == 'Left' else 0.0))
+            desired_vz = (-self.climb_rate if gesture == 'Up'
+                          else (self.climb_rate if gesture == 'Down' else 0.0))
 
+            self.vx = self._smooth_axis(self.vx, desired_vx, self.max_accel, dt, alpha)
+            self.vy = self._smooth_axis(self.vy, desired_vy, self.max_accel, dt, alpha)
+            self.vz = self._smooth_axis(self.vz, desired_vz, self.vert_accel, dt, alpha)
 
-            # handle changes in x-axis. If neither front nor back gesture detected, smoothly lower x velocity by *0.5
+            # Small altitude compensation while moving forward or backward.
             if gesture == 'Front':
-                self.vx = round(number=float(np.clip(current_x_vel + 1, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-                # altitude compensation
-                z = z - 0.15
-
+                z -= 0.15
             elif gesture == 'Back':
-                self.vx = round(number=float(np.clip(current_x_vel - 1, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-                # altitude compensation
-                z = z - 0.1
-
-            else:
-                self.vx = round(number=float(np.clip(current_x_vel * 0.5, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-
-            # handle changes in y-axis. If neither right nor left gesture detected, smoothly lower y velocity by *0.5
-            if gesture == 'Right':
-                self.vy = round(number=float(np.clip(current_y_vel + 1, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-            elif gesture == 'Left':
-                self.vy = round(number=float(np.clip(current_y_vel - 1, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-            else:
-                self.vy = round(number=float(np.clip(current_y_vel * 0.5, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-
+                z -= 0.1
 
             if gesture == 'Anticlockwise':
                 self.yaw = -20
@@ -255,16 +263,25 @@ class SimpleTerminalController:
             else:
                 self.yaw = round(self.yaw * 0.5, ndigits=0)
 
+        # AirSim Z grows downward, so vz is negative when climbing.
+        z_target = z + self.vz * self.cmd_duration
+        self.client.moveByVelocityZAsync(
+            self.vx, self.vy, z_target, self.cmd_duration,
+            airsim.DrivetrainType.MaxDegreeOfFreedom,
+            airsim.YawMode(True, self.yaw)).join()
 
-        self.client.moveByVelocityZAsync(self.vx, self.vy, z, 0.1, airsim.DrivetrainType.MaxDegreeOfFreedom,
-                                         airsim.YawMode(True, self.yaw)).join()
-
-    def smooth_decay(self, quad_vel):
+    def smooth_decay(self, quad_vel, dt=0.05):
+        """Decelerate towards hover using the same time-based limits."""
+        dt = float(np.clip(dt, 0.01, 0.2))
+        alpha = dt / (self.tau + dt)
+        self.vx = self._smooth_axis(self.vx, 0.0, self.max_accel, dt, alpha)
+        self.vy = self._smooth_axis(self.vy, 0.0, self.max_accel, dt, alpha)
+        self.vz = self._smooth_axis(self.vz, 0.0, self.vert_accel, dt, alpha)
         z = self.client.getMultirotorState().kinematics_estimated.position.z_val
-        self.vx = round(number=float(np.clip(quad_vel.x_val * 0.5, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-        self.vy = round(number=float(np.clip(quad_vel.y_val * 0.5, - self.maxmin_vel, self.maxmin_vel)), ndigits=2)
-        self.client.moveByVelocityZAsync(self.vx, self.vy, z, 0.1, airsim.DrivetrainType.MaxDegreeOfFreedom,
-                                         airsim.YawMode(True, self.yaw)).join()
+        self.client.moveByVelocityZAsync(
+            self.vx, self.vy, z + self.vz * self.cmd_duration, self.cmd_duration,
+            airsim.DrivetrainType.MaxDegreeOfFreedom,
+            airsim.YawMode(True, self.yaw)).join()
 
 
 
