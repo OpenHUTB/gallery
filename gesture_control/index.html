@@ -210,6 +210,11 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <td>5</td>
 <td>手势多数表决窗口帧数</td>
 </tr>
+<tr>
+<td><code>--lost-hover-delay</code></td>
+<td>2.0</td>
+<td>连续无手超过该秒数自动悬停，设为 0 关闭</td>
+</tr>
 </tbody>
 </table>
 <h2 id="5-手势对照表">5. 手势对照表</h2>
@@ -234,13 +239,13 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <td>1</td>
 <td>Up</td>
 <td>仅食指竖直向上</td>
-<td>上升 0.6 m</td>
+<td>以 1.2 m/s 持续上升</td>
 </tr>
 <tr>
 <td>2</td>
 <td>Down</td>
 <td>仅食指竖直向下</td>
-<td>下降 0.6 m</td>
+<td>以 1.2 m/s 持续下降</td>
 </tr>
 <tr>
 <td>3</td>
@@ -286,6 +291,8 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <p><img alt="Up 上升" src="image/03_up.png"/></p>
 <p>Pointer 画圈旋转（<code>Right hand:Pointer</code> + 绿色指尖轨迹）：</p>
 <p><img alt="Pointer 旋转" src="image/04_pointer_rotate.png"/></p>
+<p>手势丢失超时保护触发（画面红字 <code>LOST: HOVERING</code>，无人机悬停）：</p>
+<p><img alt="手势丢失超时保护" src="image/05_lost_hover.png"/></p>
 <h2 id="7-相对原仓库的改进">7. 相对原仓库的改进</h2>
 <ol>
 <li><strong>统一入口与路径自适应</strong>：以 <code>main.py</code> 一键运行，模型、标签均按 <code>__file__</code> 定位，不再依赖当前工作目录或外部 <code>PYTHONPATH</code>。</li>
@@ -293,6 +300,8 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <li><strong>安全飞行包络</strong>：起飞后先爬升到 2 m 并转向空旷方向（使用与手势控制一致的 <code>moveByVelocityZAsync</code> 速度接口，规避学校定制版位置控制器偶发不响应的问题），避免贴地碰撞与正面撞墙；飞行中限制水平速度 <code>v = clip(v + Δv, -v_max, v_max)</code>，当离地高度超过 <code>h_max</code> 或水平半径超过 <code>r_max</code> 时自动覆盖为 <code>Stop</code> 指令悬停，并在画面显示 <code>SAFETY LIMIT</code> 提示。</li>
 <li><strong>控制器缺陷修复</strong>：修正原 <code>airsim_controller.py</code> 中 <code>current_y_vel</code> 误取 <code>x_val</code> 导致左右轴速度错误的问题；<code>np.math.pi</code> 改为 <code>math.pi</code>；退出时先 <code>hoverAsync()</code> 再释放 API 控制。</li>
 <li><strong>运行信息可视化</strong>：实时显示 FPS、手势名、指尖轨迹和安全状态；退出时打印飞行时长、安全干预次数与最终坐标。</li>
+<li><strong>手势丢失超时保护</strong>：无手时间超过 <code>--lost-hover-delay</code>（默认 2.0 s）时调用 <code>cancelLastTask()</code> + <code>hoverAsync()</code> 让无人机悬停，画面显示红字 <code>LOST: HOVERING</code>；重新识别到手后自动恢复控制，避免手离开镜头后飞机继续漂移。</li>
+<li><strong>帧率解耦的速度平滑</strong>：把原代码每帧固定 <code>+1 m/s</code> 的阶跃加速改为基于真实时间间隔 <code>Δt</code> 的一阶响应与加速度限幅，在 15 FPS 与 60 FPS 下得到一致的速度曲线，飞行更平顺。</li>
 </ol>
 <h2 id="8-关键原理">8. 关键原理</h2>
 <ul>
@@ -301,7 +310,12 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <p><code>p'_i = (p_i - p_0) / max_j(max(|x_j - x_0|, |y_j - y_0|))</code></p>
 <p>得到 42 维特征输入 <code>keypoint_classifier.tflite</code>，输出 8 类静态手势。
 - <strong>指尖轨迹分类</strong>：连续 16 帧记录食指指尖坐标，同样转为相对归一化坐标构成 32 维特征，输入 <code>point_history_classifier.tflite</code> 判断顺/逆时针旋转。
-- <strong>速度控制</strong>：<code>moveByVelocityZAsync(vx, vy, z, 0.1, MaxDegreeOfFreedom, YawMode(True, yaw))</code>，其中每帧根据手势对速度做增量或 0.5 倍衰减，再由安全包络限幅。</p>
+- <strong>速度控制</strong>：每帧间隔 <code>Δt = t_k - t_{k-1}</code>（钳制到 0.01~0.2 s），先由手势给出目标速度 <code>v*</code>，再做一阶响应并按加速度上限限幅：</p>
+<p><code>α = Δt / (τ + Δt)</code>，<code>Δv = clip(α(v* - v_{k-1}), -a·Δt, a·Δt)</code>，<code>v_k = v_{k-1} + Δv</code></p>
+<p>其中 <code>τ = 0.12 s</code>、水平 <code>a = 4.0 m/s²</code>、垂直 <code>a = 2.0 m/s²</code>。AirSim 的 Z 轴向下为正，故上升时目标垂直速度为 <code>-1.2 m/s</code>，换算成短周期目标高度 <code>z_target = z + v_z·T</code>（<code>T = 0.1 s</code>）后调用 <code>moveByVelocityZAsync(vx, vy, z_target, T, MaxDegreeOfFreedom, YawMode(True, yaw))</code>。这样加速度只与真实时间有关，不受摄像头帧率波动影响。</p>
+<ul>
+<li><strong>手势丢失判定</strong>：记录最近一次检测到手的时间 <code>t_last</code>，若 <code>t - t_last ≥ T_lost</code> 则进入悬停状态且不再下发手势速度；检测到手时重置 <code>t_last</code> 并退出悬停状态。</li>
+</ul>
 <h2 id="9-常见问题">9. 常见问题</h2>
 <ul>
 <li><strong>始终识别为 <code>Back</code></strong>：模型只用右手训练，请切换为右手并正对镜头。</li>
