@@ -11,6 +11,8 @@ Improvements over the original ``gesture_controller.py``:
     3. Takeoff to a safe hover altitude and turn away from the initial wall.
     4. Configurable altitude / radius / velocity safety limits with auto-hover.
     5. Bug fixes in ``airsim_controller.py`` (y-axis velocity, math.pi, clean release).
+    6. Lost-hand timeout: hover automatically when no hand is seen for a while.
+    7. Frame-rate independent velocity shaping (acceleration limit + low-pass).
 
 Usage:
     python main.py
@@ -31,7 +33,7 @@ import mediapipe as mp
 import numpy as np
 
 # Resolve the AirSim Python client when it is shipped next to this module.
-# The school build provides ``airsim/`` (5 pure-Python files) near the source folder.
+# The school build provides ``airsim/`` (5 pure-Python files) in its parent folder.
 MODULE_DIR = Path(__file__).resolve().parent
 
 
@@ -47,8 +49,6 @@ def ensure_airsim_client():
         str(MODULE_DIR.parent / "airsim"),
         str(MODULE_DIR / "airsim"),
         str(MODULE_DIR.parent / "PythonClient"),
-        str(MODULE_DIR.parent.parent / "airsim"),
-        str(MODULE_DIR.parent.parent / "PythonClient"),
     ]
     for path in candidates:
         if path and (Path(path) / "airsim" / "client.py").is_file():
@@ -76,6 +76,7 @@ MAX_ALTITUDE = 8.0
 MAX_RADIUS = 15.0
 VOTE_WINDOW = 5
 HISTORY_LENGTH = 16
+LOST_HOVER_DELAY = 2.0
 
 
 def get_args():
@@ -103,6 +104,10 @@ def get_args():
     parser.add_argument("--max-altitude", type=float, default=MAX_ALTITUDE)
     parser.add_argument("--max-radius", type=float, default=MAX_RADIUS)
     parser.add_argument("--vote-window", type=int, default=VOTE_WINDOW)
+    parser.add_argument(
+        "--lost-hover-delay", type=float, default=LOST_HOVER_DELAY,
+        help="seconds without a hand before auto-hover; 0 disables it"
+    )
     return parser.parse_args()
 
 
@@ -292,12 +297,14 @@ def main():
     keypoint_labels, history_labels = load_labels()
 
     # Camera preparation
+    print("Opening camera %d ..." % args.device, flush=True)
     cap = cv.VideoCapture(args.device)
     cap.set(cv.CAP_PROP_FRAME_WIDTH, args.width)
     cap.set(cv.CAP_PROP_FRAME_HEIGHT, args.height)
     if not cap.isOpened():
         raise RuntimeError("Cannot open webcam %d. Check Windows camera permission."
                            % args.device)
+    print("Camera ready (%dx%d)" % (args.width, args.height), flush=True)
 
     # TFLite model preparation
     mp_hands = mp.solutions.hands
@@ -320,10 +327,18 @@ def main():
     finger_gesture_history = deque(maxlen=HISTORY_LENGTH)
     sign_history = deque(maxlen=max(args.vote_window, 1))
     safety_hits = 0
+    lost_hovers = 0
+    last_seen_time = time.time()
+    lost_hover_active = False
+    last_frame_time = time.monotonic()
     start_time = time.time()
 
     print("Gesture control running. Press ESC to land and exit.")
     while True:
+        now = time.monotonic()
+        dt = min(max(now - last_frame_time, 0.01), 0.2)
+        last_frame_time = now
+
         quad_vel = controller.client.getMultirotorState().kinematics_estimated.linear_velocity
         fps = cvFpsCalc.get()
 
@@ -344,6 +359,10 @@ def main():
 
         warning = ""
         if results.multi_hand_landmarks is not None:
+            last_seen_time = time.time()
+            if lost_hover_active:
+                lost_hover_active = False
+                print("Gesture recovered, resuming control.")
             for hand_landmarks, handedness in zip(
                     results.multi_hand_landmarks, results.multi_handedness):
                 brect = calc_bounding_rect(debug_image, hand_landmarks)
@@ -394,12 +413,25 @@ def main():
                     instruction = "Stop"
                     safety_hits += 1
 
-                controller.handle_gesture(instruction, quad_vel)
+                controller.handle_gesture(instruction, quad_vel, dt)
         else:
             point_history.append([0, 0])
             sign_history.clear()
-            controller.smooth_decay(quad_vel)
-            draw_overlay_text(debug_image, "No gesture detected", 60)
+            lost_seconds = time.time() - last_seen_time
+            if args.lost_hover_delay > 0 and lost_seconds >= args.lost_hover_delay:
+                if not lost_hover_active:
+                    controller.client.cancelLastTask()
+                    controller.client.hoverAsync().join()
+                    lost_hover_active = True
+                    lost_hovers += 1
+                    print("No hand for %.1f s: hovering." % lost_seconds)
+                draw_overlay_text(
+                    debug_image, "LOST: HOVERING (%.1fs)" % lost_seconds,
+                    60, color=(0, 0, 255))
+            else:
+                controller.smooth_decay(quad_vel, dt)
+                draw_overlay_text(
+                    debug_image, "No gesture detected (%.1fs)" % lost_seconds, 60)
 
         debug_image = draw_point_history(debug_image, point_history)
         draw_overlay_text(debug_image, "FPS:" + str(fps), 30)
@@ -416,8 +448,8 @@ def main():
     hands.close()
     cv.destroyAllWindows()
     final = controller.client.getMultirotorState().kinematics_estimated.position
-    print("Session finished in %.1f s, safety interventions: %d"
-          % (time.time() - start_time, safety_hits))
+    print("Session finished in %.1f s, safety interventions: %d, lost-hand hovers: %d"
+          % (time.time() - start_time, safety_hits, lost_hovers))
     print("Final position: x=%.2f, y=%.2f, z=%.2f"
           % (final.x_val, final.y_val, final.z_val))
 
