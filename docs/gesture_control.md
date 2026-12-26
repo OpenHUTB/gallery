@@ -9,24 +9,28 @@
 | 操作系统 | Windows 10 / 11 |
 | 仿真器 | AirSim 1.8.1（学校定制版 `Blocks` 场景，`run.bat` / `.exe` 启动） |
 | Python | 3.10（推荐，MediaPipe 0.10.20 需要 3.9+） |
-| 主要依赖 | 见 `requirements.txt` |
+| 主要依赖 | 见 `src/gesture_control/requirements.txt` |
 | 硬件 | 普通笔记本摄像头 + 独立显卡（建议 4 GB 显存以上） |
 
-## 2. 目录结构
+## 2. 仓库目录结构
 
-```
-gesture_control/
-├── main.py                          # 一键运行入口
-├── airsim_controller.py             # AirSim 飞行控制与手势指令映射
-├── KeyController.py                 # 键盘备用控制（pynput）
-├── requirements.txt                 # 依赖版本清单
-├── README.md                        # 本说明文档
-├── airsim_functions/orbit.py        # 原项目的绕飞辅助模块
-├── utils/cvfpscalc.py               # FPS 计算
-├── model/
-│   ├── keypoint_classifier/         # 21 点手势分类 TFLite 模型与标签
-│   └── point_history_classifier/    # 指尖轨迹（顺/逆时针）TFLite 模型与标签
-└── images/                          # 运行效果图
+按照仓库约定，代码位于 `src/`，文档位于 `docs/`：
+
+```text
+.
+├── src/gesture_control/             # 模块源代码
+│   ├── main.py                      # 一键运行入口
+│   ├── airsim_controller.py         # AirSim 飞行控制与手势指令映射
+│   ├── KeyController.py             # 键盘备用控制（pynput）
+│   ├── requirements.txt             # 依赖版本清单
+│   ├── airsim_functions/orbit.py    # 原项目的绕飞辅助模块
+│   ├── utils/cvfpscalc.py           # FPS 计算
+│   └── model/
+│       ├── keypoint_classifier/     # 21 点手势分类 TFLite 模型与标签
+│       └── point_history_classifier/# 指尖轨迹（顺/逆时针）TFLite 模型与标签
+└── docs/
+    ├── gesture_control.md           # 本说明文档
+    └── img/gesture_control/         # 运行效果图
 ```
 
 ## 3. 安装步骤
@@ -41,14 +45,14 @@ gesture_control/
    ```
 
 3. 准备 `airsim` Python 客户端（二选一）：
-   - 使用学校解压目录自带的 `PythonClient/airsim` 文件夹，将其放在本模块的**上一级目录**；
+   - 使用学校解压目录自带的 `PythonClient/airsim` 文件夹，将其放在 `src/` 同级或 `src/gesture_control/` 的上一级目录；
    - 或将 `airsim` 客户端文件夹复制到 `AIRSIM_CLIENT_PATH` 指定的位置。
    
    `main.py` 会自动查找 `airsim` 客户端，无需额外设置 `PYTHONPATH`。
 
 ## 4. 运行方法
 
-保持 AirSim 窗口开启，在本模块目录下执行：
+保持 AirSim 窗口开启，在 `src/gesture_control/` 目录下执行：
 
 ```bash
 python main.py
@@ -93,19 +97,19 @@ python main.py --device 0 --hover-altitude 2.0 --initial-yaw 180 --max-velocity 
 
 环境连通（命令行与 AirSim 握手成功）：
 
-![环境连通](images/01_environment.jpg)
+![环境连通](./img/gesture_control/01_environment.jpg)
 
 Stop 手势悬停（`Right hand:Stop` + 21 点骨架）：
 
-![Stop 悬停](images/02_stop.png)
+![Stop 悬停](./img/gesture_control/02_stop.png)
 
 Up 手势上升（`Right hand:Up`）：
 
-![Up 上升](images/03_up.png)
+![Up 上升](./img/gesture_control/03_up.png)
 
 Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 
-![Pointer 旋转](images/04_pointer_rotate.png)
+![Pointer 旋转](./img/gesture_control/04_pointer_rotate.png)
 
 ## 7. 相对原仓库的改进
 
@@ -128,7 +132,7 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 ## 9. 常见问题
 
 - **始终识别为 `Back`**：模型只用右手训练，请切换为右手并正对镜头。
-- **`No module named 'airsim'`**：确认已把学校目录中的 `airsim` 客户端文件夹放到模块上一级目录，或安装 `msgpack==0.6.2`、`msgpack-rpc-python==0.4.1` 后使用官方客户端。
+- **`No module named 'airsim'`**：确认已把学校目录中的 `airsim` 客户端文件夹放到 `src/` 同级或 `src/gesture_control/` 上一级目录，或安装 `msgpack==0.6.2`、`msgpack-rpc-python==0.4.1` 后使用官方客户端。
 - **Windows + Python 3.10 下 `MultirotorClient()` 报 `PeriodicCallback` / `io_loop` 参数错误**：旧版 `msgpackrpc` 与 tornado 5 接口不一致，需将 `msgpackrpc/loop.py` 中 `PeriodicCallback(callback, callback_time, self._ioloop)` 改为 `PeriodicCallback(callback, callback_time)`，并将 `msgpackrpc/transport/tcp.py` 中 `IOStream(..., io_loop=...)` 的 `io_loop` 参数去掉；同时设置 asyncio WindowsSelectorEventLoop 策略。
 - **起飞后撞墙**：调整 `--initial-yaw` 或按 AirSim 窗口 `Backspace` 重置场景后重新运行。
 - **飞机起飞后不响应移动指令**：多次重置后学校版 AirSim 的位置控制器可能失效，关闭并重新打开模拟器窗口即可恢复；本模块已改用速度接口并加入高度校验重试。

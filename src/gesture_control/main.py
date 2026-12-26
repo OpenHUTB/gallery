@@ -31,7 +31,7 @@ import mediapipe as mp
 import numpy as np
 
 # Resolve the AirSim Python client when it is shipped next to this module.
-# The school build provides ``airsim/`` (5 pure-Python files) in its parent folder.
+# The school build provides ``airsim/`` (5 pure-Python files) near the source folder.
 MODULE_DIR = Path(__file__).resolve().parent
 
 
@@ -47,6 +47,8 @@ def ensure_airsim_client():
         str(MODULE_DIR.parent / "airsim"),
         str(MODULE_DIR / "airsim"),
         str(MODULE_DIR.parent / "PythonClient"),
+        str(MODULE_DIR.parent.parent / "airsim"),
+        str(MODULE_DIR.parent.parent / "PythonClient"),
     ]
     for path in candidates:
         if path and (Path(path) / "airsim" / "client.py").is_file():
