@@ -29,8 +29,10 @@
 │       ├── keypoint_classifier/     # 21 点手势分类 TFLite 模型与标签
 │       └── point_history_classifier/# 指尖轨迹（顺/逆时针）TFLite 模型与标签
 └── docs/
-    ├── gesture_control.md           # 本说明文档
-    └── img/gesture_control/         # 运行效果图
+    ├── index.md                     # 文档首页（含本模块入口）
+    └── gesture_control/             # 本模块在线文档，与 src 下文件夹同名
+        ├── README.md                # 本说明文档
+        └── image/                   # 运行效果图
 ```
 
 ## 3. 安装步骤
@@ -97,19 +99,19 @@ python main.py --device 0 --hover-altitude 2.0 --initial-yaw 180 --max-velocity 
 
 环境连通（命令行与 AirSim 握手成功）：
 
-![环境连通](./img/gesture_control/01_environment.jpg)
+![环境连通](./image/01_environment.jpg)
 
 Stop 手势悬停（`Right hand:Stop` + 21 点骨架）：
 
-![Stop 悬停](./img/gesture_control/02_stop.png)
+![Stop 悬停](./image/02_stop.png)
 
 Up 手势上升（`Right hand:Up`）：
 
-![Up 上升](./img/gesture_control/03_up.png)
+![Up 上升](./image/03_up.png)
 
 Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 
-![Pointer 旋转](./img/gesture_control/04_pointer_rotate.png)
+![Pointer 旋转](./image/04_pointer_rotate.png)
 
 ## 7. 相对原仓库的改进
 

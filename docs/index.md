@@ -32,7 +32,7 @@ title: 主页
 
 ### 1.1 [__mkdocs简介__](./mkdocs.md) <span id="mkdocs"></span>
 
-### 1.1 [__手势控制无人机__](./gesture_control.md) <span id="gesture_control"></span>
+### 1.1 [__手势控制无人机__](./gesture_control/README.md) <span id="gesture_control"></span>
 
 基于 MediaPipe 手势识别的 AirSim 无人机手势控制：运行环境、安装步骤、手势对照表与运行效果图。
 
