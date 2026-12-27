@@ -61,6 +61,7 @@ nav:
 - 首页: 'index.md'
 - mkdocs简介: 'mkdocs.md'
 - 手势控制无人机: 'gesture_control/README.md'
+- 宇树G1人形机器人行走: 'g1_locomotion/README.md'
 
 # - mdx_math 用于行内公式显示
 markdown_extensions:
