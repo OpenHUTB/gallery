@@ -63,9 +63,11 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#8-关键原理">8. 关键原理</a>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#9-常见问题">9. 常见问题</a>
+<li class="toctree-l2"><a class="reference internal" href="#9-实测数据分析">9. 实测数据分析</a>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#10-来源">10. 来源</a>
+<li class="toctree-l2"><a class="reference internal" href="#10-常见问题">10. 常见问题</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#11-来源">11. 来源</a>
 </li>
 </ul>
 </li>
@@ -130,6 +132,7 @@
 ├── src/gesture_control/             # 模块源代码
 │   ├── main.py                      # 一键运行入口
 │   ├── airsim_controller.py         # AirSim 飞行控制与手势指令映射
+│   ├── plot_flight_log.py           # 飞行日志绘图脚本（速度/高度曲线）
 │   ├── KeyController.py             # 键盘备用控制（pynput）
 │   ├── requirements.txt             # 依赖版本清单
 │   ├── airsim_functions/orbit.py    # 原项目的绕飞辅助模块
@@ -141,7 +144,7 @@
     ├── index.md                     # 文档首页（含本模块入口）
     └── gesture_control/             # 本模块在线文档，与 src 下文件夹同名
         ├── README.md                # 本说明文档
-        └── image/                   # 运行效果图
+        └── image/                   # 运行效果图与飞行曲线
 </code></pre></div>
 <h2 id="3-安装步骤">3. 安装步骤</h2>
 <ol>
@@ -162,7 +165,11 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <p>保持 AirSim 窗口开启，在 <code>src/gesture_control/</code> 目录下执行：</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py
 </code></pre></div>
-<p>程序会依次完成：连接 AirSim → 起飞 → 爬升至安全悬停高度（默认 2 m）→ 转向空旷方向（默认 yaw 180°）→ 打开摄像头并弹出 <code>Hand Gesture Recognition</code> 窗口。按 <strong>ESC</strong> 退出，程序自动悬停并释放 API 控制。</p>
+<p>程序会依次完成：连接 AirSim → 起飞 → 爬升至安全悬停高度（默认 2 m）→ 转向空旷方向（默认 yaw 180°）→ 打开摄像头并弹出 <code>Hand Gesture Recognition</code> 窗口。按 <strong>ESC</strong> 退出，程序自动悬停并释放 API 控制，同时把逐帧飞行数据写入 <code>logs/flight_log.csv</code>。</p>
+<p>用绘图脚本生成速度/高度曲线（用于实验分析）：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>plot_flight_log.py
+</code></pre></div>
+<p>默认读取 <code>logs/flight_log.csv</code>，输出 <code>logs/flight_curves.png</code>；也可指定路径 <code>python plot_flight_log.py path/to/log.csv -o out.png</code>。</p>
 <p>可选参数：</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py<span class="w"> </span>--device<span class="w"> </span><span class="m">0</span><span class="w"> </span>--hover-altitude<span class="w"> </span><span class="m">2</span>.0<span class="w"> </span>--initial-yaw<span class="w"> </span><span class="m">180</span><span class="w"> </span>--max-velocity<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-altitude<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-radius<span class="w"> </span><span class="m">15</span>
 </code></pre></div>
@@ -214,6 +221,16 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <td><code>--lost-hover-delay</code></td>
 <td>2.0</td>
 <td>连续无手超过该秒数自动悬停，设为 0 关闭</td>
+</tr>
+<tr>
+<td><code>--switch-cooldown</code></td>
+<td>0.3</td>
+<td>两次不同手势指令之间的最小间隔（s），设为 0 关闭</td>
+</tr>
+<tr>
+<td><code>--log-path</code></td>
+<td><code>logs/flight_log.csv</code></td>
+<td>逐帧飞行日志 CSV 路径，留空则不记录</td>
 </tr>
 </tbody>
 </table>
@@ -293,6 +310,8 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <p><img alt="Pointer 旋转" src="image/04_pointer_rotate.png"/></p>
 <p>手势丢失超时保护触发（画面红字 <code>LOST: HOVERING</code>，无人机悬停）：</p>
 <p><img alt="手势丢失超时保护" src="image/05_lost_hover.png"/></p>
+<p>飞行数据曲线（红色竖带为失联悬停区间，上图为指令/实测水平速度，中图为高度，下图为垂直速度与角速度）：</p>
+<p><img alt="飞行数据曲线" src="image/06_flight_curves.png"/></p>
 <h2 id="7-相对原仓库的改进">7. 相对原仓库的改进</h2>
 <ol>
 <li><strong>统一入口与路径自适应</strong>：以 <code>main.py</code> 一键运行，模型、标签均按 <code>__file__</code> 定位，不再依赖当前工作目录或外部 <code>PYTHONPATH</code>。</li>
@@ -302,6 +321,8 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <li><strong>运行信息可视化</strong>：实时显示 FPS、手势名、指尖轨迹和安全状态；退出时打印飞行时长、安全干预次数与最终坐标。</li>
 <li><strong>手势丢失超时保护</strong>：无手时间超过 <code>--lost-hover-delay</code>（默认 2.0 s）时调用 <code>cancelLastTask()</code> + <code>hoverAsync()</code> 让无人机悬停，画面显示红字 <code>LOST: HOVERING</code>；重新识别到手后自动恢复控制，避免手离开镜头后飞机继续漂移。</li>
 <li><strong>帧率解耦的速度平滑</strong>：把原代码每帧固定 <code>+1 m/s</code> 的阶跃加速改为基于真实时间间隔 <code>Δt</code> 的一阶响应与加速度限幅，在 15 FPS 与 60 FPS 下得到一致的速度曲线，飞行更平顺。</li>
+<li><strong>手势切换冷却与角速度平滑</strong>：新手势需保持稳定并超过冷却时间 <code>T_cool = 0.3 s</code> 才替换当前指令，安全越界时则立即覆盖为 <code>Stop</code>；偏航角速度同样做一阶响应与角加速度限幅（上限 <code>40°/s</code>、角加速度 <code>120°/s²</code>），抑制单帧误识别造成的突然甩头。</li>
+<li><strong>逐帧飞行日志与可视化</strong>：主循环记录时间戳、状态、当前指令、指令/实测速度、高度与 FPS，退出时写入 CSV；配套 <code>plot_flight_log.py</code> 输出速度、高度、垂直速度与角速度曲线，便于定量分析控制效果。</li>
 </ol>
 <h2 id="8-关键原理">8. 关键原理</h2>
 <ul>
@@ -315,8 +336,43 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <p>其中 <code>τ = 0.12 s</code>、水平 <code>a = 4.0 m/s²</code>、垂直 <code>a = 2.0 m/s²</code>。AirSim 的 Z 轴向下为正，故上升时目标垂直速度为 <code>-1.2 m/s</code>，换算成短周期目标高度 <code>z_target = z + v_z·T</code>（<code>T = 0.1 s</code>）后调用 <code>moveByVelocityZAsync(vx, vy, z_target, T, MaxDegreeOfFreedom, YawMode(True, yaw))</code>。这样加速度只与真实时间有关，不受摄像头帧率波动影响。</p>
 <ul>
 <li><strong>手势丢失判定</strong>：记录最近一次检测到手的时间 <code>t_last</code>，若 <code>t - t_last ≥ T_lost</code> 则进入悬停状态且不再下发手势速度；检测到手时重置 <code>t_last</code> 并退出悬停状态。</li>
+<li><strong>切换冷却</strong>：设当前生效指令为 <code>g_active</code>，候选表决结果为 <code>g_t</code>，仅当 <code>g_t ≠ g_active</code> 且 <code>t - t_switch ≥ T_cool</code> 时更新 <code>g_active ← g_t</code>、<code>t_switch ← t</code>；安全包络触发时不受冷却限制，立即置为 <code>Stop</code>。</li>
+<li><strong>角速度平滑</strong>：<code>YawMode(True, ω)</code> 的第二个参数为角速度（°/s），对目标角速度 <code>ω*</code> 复用同样的一阶限幅：<code>Δω = clip(α_ω(ω* − ω), −a_ω·Δt, a_ω·Δt)</code>，其中 <code>τ_ω = 0.15 s</code>、<code>a_ω = 120°/s²</code>、<code>|ω*| ≤ 40°/s</code>。</li>
 </ul>
-<h2 id="9-常见问题">9. 常见问题</h2>
+<h2 id="9-实测数据分析">9. 实测数据分析</h2>
+<p>在学校版 AirSim 1.8.1 Blocks 场景中完成一组 42.3 s 的短时实测（370 帧，平均 8.9 FPS），统计如下：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状态分布</td>
+<td>正常控制 268 帧（72%）、失联悬停 91 帧、平滑衰减 11 帧</td>
+</tr>
+<tr>
+<td>实际下发指令</td>
+<td><code>Stop</code> 245、<code>Anticlockwise</code> 43、<code>Up</code> 38、<code>Down</code> 27、<code>Front</code> 17 帧</td>
+</tr>
+<tr>
+<td>切换 / 失联 / 安全干预</td>
+<td>18 次 / 1 次 / 0 次</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>指令峰值 7.96 m/s，实测峰值 5.24 m/s</td>
+</tr>
+<tr>
+<td>飞行高度</td>
+<td>1.81 m → −0.12 m（下降过程正常，未越界）</td>
+</tr>
+</tbody>
+</table>
+<p>从 <a href="image/06_flight_curves.png">飞行数据曲线</a> 可见：粉色竖带内无手，指令与实测速度均为 0、高度保持不变，说明失联悬停生效；<code>Front</code> 段指令速度按加速度上限平滑爬升，实测速度因机体惯性滞后并平滑收敛，无阶跃突变；<code>Pointer</code> 画圈段角速度在 0 与 −40°/s 之间平滑切换，未出现瞬时甩头。</p>
+<h2 id="10-常见问题">10. 常见问题</h2>
 <ul>
 <li><strong>始终识别为 <code>Back</code></strong>：模型只用右手训练，请切换为右手并正对镜头。</li>
 <li><strong><code>No module named 'airsim'</code></strong>：确认已把学校目录中的 <code>airsim</code> 客户端文件夹放到 <code>src/</code> 同级或 <code>src/gesture_control/</code> 上一级目录，或安装 <code>msgpack==0.6.2</code>、<code>msgpack-rpc-python==0.4.1</code> 后使用官方客户端。</li>
@@ -324,7 +380,7 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <li><strong>起飞后撞墙</strong>：调整 <code>--initial-yaw</code> 或按 AirSim 窗口 <code>Backspace</code> 重置场景后重新运行。</li>
 <li><strong>飞机起飞后不响应移动指令</strong>：多次重置后学校版 AirSim 的位置控制器可能失效，关闭并重新打开模拟器窗口即可恢复；本模块已改用速度接口并加入高度校验重试。</li>
 </ul>
-<h2 id="10-来源">10. 来源</h2>
+<h2 id="11-来源">11. 来源</h2>
 <ul>
 <li>原项目：<a href="https://github.com/chwee/AutonomusDroneHandGestureProject">chwee/AutonomusDroneHandGestureProject</a></li>
 <li>候选题目列表：<a href="https://openhutb.github.io/air_doc/third/used_by/">OpenHUTB AirSim 使用项目</a></li>
