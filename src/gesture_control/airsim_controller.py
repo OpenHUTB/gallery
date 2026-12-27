@@ -46,7 +46,10 @@ class SimpleTerminalController:
                  vert_accel: float = 2.0,
                  climb_rate: float = 1.2,
                  tau: float = 0.12,
-                 cmd_duration: float = 0.1):
+                 cmd_duration: float = 0.1,
+                 yaw_rate: float = 40.0,
+                 yaw_accel: float = 120.0,
+                 yaw_tau: float = 0.15):
         # Should this class print to terminal
         self.verbatim = verbatim
         self.DriveType = drive_type
@@ -71,6 +74,10 @@ class SimpleTerminalController:
         self.climb_rate = climb_rate
         self.tau = tau
         self.cmd_duration = cmd_duration
+        # Rate-limited yaw command (YawMode(True, rate): yaw is in deg/s)
+        self.yaw_rate = yaw_rate
+        self.yaw_accel = yaw_accel
+        self.yaw_tau = yaw_tau
 
     def _smooth_axis(self, current_cmd, desired, max_accel, dt, alpha):
         """First-order response, then cap the change by the acceleration limit."""
@@ -256,12 +263,13 @@ class SimpleTerminalController:
             elif gesture == 'Back':
                 z -= 0.1
 
-            if gesture == 'Anticlockwise':
-                self.yaw = -20
-            elif gesture == 'Clockwise':
-                self.yaw = 20
-            else:
-                self.yaw = round(self.yaw * 0.5, ndigits=0)
+            # Smooth the yaw rate so a brief misclassification cannot snap
+            # the drone into a sudden spin.
+            desired_yaw = (-self.yaw_rate if gesture == 'Anticlockwise'
+                           else (self.yaw_rate if gesture == 'Clockwise' else 0.0))
+            alpha_yaw = dt / (self.yaw_tau + dt)
+            self.yaw = round(self._smooth_axis(
+                self.yaw, desired_yaw, self.yaw_accel, dt, alpha_yaw), 2)
 
         # AirSim Z grows downward, so vz is negative when climbing.
         z_target = z + self.vz * self.cmd_duration
