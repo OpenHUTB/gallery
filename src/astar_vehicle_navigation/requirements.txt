@@ -1,0 +1,5 @@
+# 本模块纯 Python 实现，不依赖 ROS 2、AirSim、Carla 等外部仿真器
+numpy>=1.21
+matplotlib>=3.5
+Pillow>=9.0
+pygame>=2.5
