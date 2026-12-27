@@ -13,7 +13,7 @@ import config  # noqa: E402
 from navigation.astar import AStarPlanner  # noqa: E402
 from navigation.renderer import draw_grid_pillow  # noqa: E402
 
-OUT = config.DOCS_DIR / "astar_vehicle_navigation" / "image"
+OUT = config.DOCS_DIR / "astar_vehicle" / "image"
 OUT.mkdir(parents=True, exist_ok=True)
 
 

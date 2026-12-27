@@ -68,7 +68,7 @@ def run(headless: bool, save_images: bool):
         if headless or save_images:
             # 无头 / 出图：Pillow 位图
             img = draw_grid_pillow(obstacles, path, smoothed, planner.visited, sampled[-1:])
-            out_dir = config.DOCS_DIR / "astar_vehicle_navigation" / "image"
+            out_dir = config.DOCS_DIR / "astar_vehicle" / "image"
             out_dir.mkdir(parents=True, exist_ok=True)
             img_path = out_dir / "01_plan_result.png"
             img.save(img_path)

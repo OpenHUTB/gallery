@@ -61,7 +61,7 @@ nav:
 - 首页: 'index.md'
 - mkdocs简介: 'mkdocs.md'
 - 手势控制无人机: 'gesture_control/README.md'
-- A*无人车避障导航: 'astar_vehicle_navigation/README.md'
+- A*无人车避障导航: 'astar_vehicle/README.md'
 
 # - mdx_math 用于行内公式显示
 markdown_extensions:

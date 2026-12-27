@@ -9,7 +9,7 @@
 | 操作系统 | Windows 10 / 11（其他装有 Python 3 的系统亦可） |
 | 仿真环境 | 纯 Python 网格世界，不依赖 ROS 2、AirSim、Carla、HoloOcean、Mujoco |
 | Python | 3.13（3.9 及以上均可） |
-| 主要依赖 | numpy、matplotlib、Pillow、pygame（见 `src/astar_vehicle_navigation/requirements.txt`） |
+| 主要依赖 | numpy、matplotlib、Pillow、pygame（见 `src/astar_vehicle/requirements.txt`） |
 | 硬件 | 普通笔记本即可；无头模式无需显示器或独立显卡 |
 
 ![运行环境版本信息](./image/00_environment.png)
@@ -19,7 +19,7 @@
 按照仓库约定，代码位于 `src/`，文档位于 `docs/`：
 
 ```text
-├── src/astar_vehicle_navigation/   # 模块源代码
+├── src/astar_vehicle/   # 模块源代码
 │   ├── main.py                      # 一键运行入口
 │   ├── config.py                    # 网格、起终点、障碍、代价与渲染配置
 │   ├── make_assets.py               # 生成版本图与搜索过程图
@@ -29,7 +29,7 @@
 │       ├── astar.py                  # A* 规划器
 │       ├── smoothing.py              # 路径平滑、障碍回退、重采样
 │       └── renderer.py              # pygame / Pillow 双模式渲染
-├── docs/astar_vehicle_navigation/    # 本模块在线文档
+├── docs/astar_vehicle/    # 本模块在线文档
 │   ├── README.md
 │   └── image/                       # 运行效果图
 ├── test/test_navigation.py          # 自动化验证脚本（零参数 PASS/FAIL）
@@ -43,7 +43,7 @@
 ```bash
 python -m venv .venv
 .venv\Scripts\activate.bat
-pip install -r src/astar_vehicle_navigation/requirements.txt
+pip install -r src/astar_vehicle/requirements.txt
 ```
 
 ### 3.2 一键运行
@@ -51,7 +51,7 @@ pip install -r src/astar_vehicle_navigation/requirements.txt
 进入源码目录：
 
 ```bash
-cd src/astar_vehicle_navigation
+cd src/astar_vehicle
 python main.py
 ```
 
@@ -62,7 +62,7 @@ python main.py
 python main.py --headless --save-images
 ```
 
-程序会在 `docs/astar_vehicle_navigation/image/` 下生成结果截图，并在 `logs/navigation_result.json` 写入路径节点数、搜索节点数、原始与平滑后路径长度等信息。
+程序会在 `docs/astar_vehicle/image/` 下生成结果截图，并在 `logs/navigation_result.json` 写入路径节点数、搜索节点数、原始与平滑后路径长度等信息。
 
 ### 3.3 自动化验证
 

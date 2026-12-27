@@ -15,8 +15,8 @@ from pathlib import Path
 
 # 探测源码目录并加入 sys.path
 CANDIDATES = [
-    Path(__file__).resolve().parent.parent / "src" / "astar_vehicle_navigation",
-    Path(__file__).resolve().parent.parent / "code" / "astar_vehicle_navigation",
+    Path(__file__).resolve().parent.parent / "src" / "astar_vehicle",
+    Path(__file__).resolve().parent.parent / "code" / "astar_vehicle",
 ]
 SRC = next((c for c in CANDIDATES if c.is_dir()), CANDIDATES[0])
 if str(SRC) not in sys.path:

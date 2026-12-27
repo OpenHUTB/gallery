@@ -1,8 +1,8 @@
-# astar_vehicle_navigation 基于 A* 路径规划算法的二维无人车避障导航
+# astar_vehicle 基于 A* 路径规划算法的二维无人车避障导航
 
 - 一键运行入口：`python main.py`（有显示环境弹出 pygame 动画；无头环境加 `--headless`）
 - 依赖清单：`requirements.txt`
-- 完整在线技术文档：`https://openhutb.github.io/gallery/astar_vehicle_navigation/README.md`（仓库内 `docs/astar_vehicle_navigation/README.md`）
+- 完整在线技术文档：`https://openhutb.github.io/gallery/astar_vehicle/README.md`（仓库内 `docs/astar_vehicle/README.md`）
 - 自动化验证：`python ../../test/test_navigation.py`，零参数输出 PASS / FAIL
 - 复现思路：在开源 A* 网格规划的基础上做 8 邻域扩展、角穿越规避、滑动平均路径平滑与可通行性回退。
 
@@ -22,7 +22,7 @@ python ../../test/test_navigation.py
 ## 目录结构
 
 ```text
-astar_vehicle_navigation/
+astar_vehicle/
 ├── main.py                 # 一键运行入口
 ├── config.py               # 网格、起终点、障碍、代价与渲染配置
 ├── make_assets.py          # 生成文档用版本图与搜索过程图

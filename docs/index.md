@@ -37,7 +37,7 @@ title: 主页
 
 基于 MediaPipe 手势识别的 AirSim 无人机手势控制：运行环境、安装步骤、手势对照表与运行效果图。
 
-### 1.1 [__A*无人车避障导航__](./astar_vehicle_navigation/README.md) <span id="astar_navigation"></span>
+### 1.1 [__A*无人车避障导航__](./astar_vehicle/README.md) <span id="astar_navigation"></span>
 
 基于 A* 路径规划算法的二维无人车避障导航：网格世界规划、路径平滑、搜索过程与效果图。
 
