@@ -14,6 +14,7 @@ title: 主页
     - [部署方法](#deploy)
     - [mkdocs简介](#mkdocs)
     - [手势控制无人机](#gesture_control)
+    - [宇树G1人形机器人双足行走](#g1_locomotion)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -35,6 +36,10 @@ title: 主页
 ### 1.1 [__手势控制无人机__](./gesture_control/README.md) <span id="gesture_control"></span>
 
 基于 MediaPipe 手势识别的 AirSim 无人机手势控制：运行环境、安装步骤、手势对照表与运行效果图。
+
+### 1.1 [__宇树G1人形机器人双足行走__](./g1_locomotion/README.md) <span id="g1_locomotion"></span>
+
+基于强化学习预训练策略（`unitree_rl_gym`）的 MuJoCo 宇树 G1（12-DoF）双足行走控制：极简安装、一键运行、原理架构、实测曲线与多视角效果图。
 
 * mermaid 图表渲染支持
 

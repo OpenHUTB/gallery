@@ -1,0 +1,38 @@
+# 宇树 G1 12-DoF 人形机器人 MuJoCo 行走控制配置
+# 参数源自 unitreerobotics/unitree_rl_gym/deploy/deploy_mujoco/configs/g1.yaml
+
+policy_path: "assets/motion.pt"
+xml_path: "assets/g1_description/scene.xml"
+
+# 总仿真时长（秒）
+simulation_duration: 60.0
+# 物理仿真步长（秒），对应 500 Hz 底层 PD 控制
+simulation_dt: 0.002
+# 策略控制降采样倍数（simulation_dt * control_decimation = 0.02 s，即 50 Hz）
+control_decimation: 10
+
+# 12 个腿部关节的 PD 增益（左腿 6 个 + 右腿 6 个）
+# 顺序：hip_pitch, hip_roll, hip_yaw, knee, ankle_pitch, ankle_roll
+kps: [100, 100, 100, 150, 40, 40, 100, 100, 100, 150, 40, 40]
+kds: [2, 2, 2, 4, 2, 2, 2, 2, 2, 4, 2, 2]
+
+# 默认站立关节角度（弧度）
+default_angles: [-0.1, 0.0, 0.0, 0.3, -0.2, 0.0,
+                 -0.1, 0.0, 0.0, 0.3, -0.2, 0.0]
+
+# 观测与动作缩放系数
+ang_vel_scale: 0.25
+dof_pos_scale: 1.0
+dof_vel_scale: 0.05
+action_scale: 0.25
+cmd_scale: [2.0, 2.0, 0.25]
+
+# 动作与观测维度
+num_actions: 12
+num_obs: 47
+
+# 默认速度指令 [vx (m/s), vy (m/s), vyaw (rad/s)]
+cmd_init: [0.5, 0.0, 0.0]
+
+# 步态周期（秒）
+gait_period: 0.8
