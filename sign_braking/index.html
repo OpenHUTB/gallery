@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../img/favicon.ico" rel="shortcut icon"/>
+<title>交通标志检测与可靠制动 - OpenHUTB 文档模板</title>
+<link href="../css/theme.css" rel="stylesheet"/>
+<link href="../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "\u4ea4\u901a\u6807\u5fd7\u68c0\u6d4b\u4e0e\u53ef\u9760\u5236\u52a8";
+        var mkdocs_page_input_path = "sign_braking/README.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href=".."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mkdocs/">mkdocs简介</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../gesture_control/">手势控制无人机</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../g1_locomotion/">宇树G1人形机器人行走</a>
+</li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal current" href="#">交通标志检测与可靠制动</a>
+<ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-运行环境">1. 运行环境</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-仓库目录结构">2. 仓库目录结构</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-安装与启动">3. 安装与启动</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#31-启动-carla-服务端">3.1 启动 CARLA 服务端</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#32-创建-python-环境">3.2 创建 Python 环境</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#33-运行模块">3.3 运行模块</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-运行流程">4. 运行流程</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#5-控制逻辑">5. 控制逻辑</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#51-转向控制">5.1 转向控制</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#52-制动条件">5.2 制动条件</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#53-单帧控制指令">5.3 单帧控制指令</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#6-运行效果图">6. 运行效果图</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#7-实测结果">7. 实测结果</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#8-相对原始项目的修改">8. 相对原始项目的修改</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#9-已知限制">9. 已知限制</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#10-后续改进">10. 后续改进</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#11-来源与代码">11. 来源与代码</a>
+</li>
+</ul>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
+<li class="breadcrumb-item active">交通标志检测与可靠制动</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/sign_braking/README.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="基于-yolov8-与-carla-的交通标志检测与可靠制动">基于 YOLOv8 与 CARLA 的交通标志检测与可靠制动</h1>
+<p>本模块基于 CARLA 0.9.15、YOLOv8 和 Python 实现。系统生成自车、社会车辆、道路标志牌和车载 RGB 相机，通过航点转向、YOLO 目标检测、标志牌空间距离、红绿灯状态和车辆控制指令，形成“感知—决策—控制”的完整仿真闭环。</p>
+<h2 id="1-运行环境">1. 运行环境</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>版本或说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作系统</td>
+<td>Windows 10/11，已在 Windows 环境验证</td>
+</tr>
+<tr>
+<td>仿真器</td>
+<td>CARLA 0.9.15</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.8.10；也可使用与 CARLA Python wheel 匹配的 3.7–3.10 版本</td>
+</tr>
+<tr>
+<td>主要依赖</td>
+<td><code>carla==0.9.15</code>、<code>pygame==2.6.1</code>、<code>numpy==1.24.4</code>、<code>torch==2.4.1+cpu</code>、<code>torchvision==0.19.1+cpu</code>、<code>ultralytics==8.4.254</code></td>
+</tr>
+<tr>
+<td>模型</td>
+<td>YOLOv8n，权重位于 <code>src/sign_braking/models/yolov8n.pt</code>，约 6.2 MB</td>
+</tr>
+<tr>
+<td>硬件</td>
+<td>建议 16 GB 以上内存；有 NVIDIA GPU 时可使用 CUDA 版 PyTorch 提高推理速度</td>
+</tr>
+</tbody>
+</table>
+<p>CARLA 模拟器本体、压缩包和运行日志未纳入 Gallery 仓库，需要按课程要求单独下载。</p>
+<h2 id="2-仓库目录结构">2. 仓库目录结构</h2>
+<div class="highlight"><pre><span></span><code>src/sign_braking/
+├── main.py              # 统一运行入口
+├── main.bat             # Windows 一键启动脚本
+├── requirements.txt     # 已验证依赖版本
+└── models/
+    └── yolov8n.pt       # YOLOv8n 权重
+
+docs/sign_braking/
+├── README.md           # 本页面
+└── image/
+    ├── 01_driver_view.png
+    ├── 02_detected_vehicle.png
+    ├── 03_spectator_view.png
+    └── 04_vehicle_test.png
+</code></pre></div>
+<h2 id="3-安装与启动">3. 安装与启动</h2>
+<h3 id="31-启动-carla-服务端">3.1 启动 CARLA 服务端</h3>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="s2">"$env:USERPROFILE\Desktop\carla\CARLA_0.9.15\WindowsNoEditor"</span>
+<span class="p">.\</span><span class="n">CarlaUE4</span><span class="p">.</span><span class="n">exe</span> <span class="n">-windowed</span> <span class="n">-ResX</span><span class="p">=</span><span class="n">1280</span> <span class="n">-ResY</span><span class="p">=</span><span class="n">720</span> <span class="n">-quality-level</span><span class="p">=</span><span class="n">Low</span>
+</code></pre></div>
+<p>首次启动可能需要 40–60 秒加载地图。CARLA 窗口保持打开，不要关闭。</p>
+<h3 id="32-创建-python-环境">3.2 创建 Python 环境</h3>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">C</span><span class="p">:\</span><span class="n">path</span><span class="p">\</span><span class="n">to</span><span class="p">\</span><span class="n">gallery</span>
+<span class="n">python</span> <span class="n">-m</span> <span class="n">venv</span> <span class="p">.</span><span class="n">venv</span>
+<span class="p">.\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">Activate</span><span class="p">.</span><span class="n">ps1</span>
+<span class="n">python</span> <span class="n">-m</span> <span class="n">pip</span> <span class="n">install</span> <span class="n">-r</span> <span class="n">src</span><span class="p">\</span><span class="n">sign_braking</span><span class="p">\</span><span class="n">requirements</span><span class="p">.</span><span class="n">txt</span>
+</code></pre></div>
+<p>如果使用 NVIDIA GPU，可先安装 CUDA 版 PyTorch，再安装其余依赖：</p>
+<div class="highlight"><pre><span></span><code><span class="n">python</span> <span class="n">-m</span> <span class="n">pip</span> <span class="n">install</span> <span class="n">torch</span><span class="p">==</span><span class="n">2</span><span class="p">.</span><span class="n">4</span><span class="p">.</span><span class="n">1</span><span class="p">+</span><span class="n">cu121</span> <span class="n">torchvision</span><span class="p">==</span><span class="n">0</span><span class="p">.</span><span class="n">19</span><span class="p">.</span><span class="n">1</span><span class="p">+</span><span class="n">cu121</span> <span class="p">`</span>
+  <span class="p">-</span><span class="n">-index-url</span> <span class="n">https</span><span class="p">://</span><span class="n">download</span><span class="p">.</span><span class="n">pytorch</span><span class="p">.</span><span class="n">org</span><span class="p">/</span><span class="n">whl</span><span class="p">/</span><span class="n">cu121</span>
+
+<span class="n">python</span> <span class="n">-m</span> <span class="n">pip</span> <span class="n">install</span> <span class="n">carla</span><span class="p">==</span><span class="n">0</span><span class="p">.</span><span class="n">9</span><span class="p">.</span><span class="n">15</span> <span class="n">pygame</span><span class="p">==</span><span class="n">2</span><span class="p">.</span><span class="n">6</span><span class="p">.</span><span class="n">1</span> <span class="n">numpy</span><span class="p">==</span><span class="n">1</span><span class="p">.</span><span class="n">24</span><span class="p">.</span><span class="n">4</span> <span class="n">ultralytics</span><span class="p">==</span><span class="n">8</span><span class="p">.</span><span class="n">4</span><span class="p">.</span><span class="n">254</span>
+</code></pre></div>
+<h3 id="33-运行模块">3.3 运行模块</h3>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">src</span><span class="p">\</span><span class="n">sign_braking</span>
+<span class="n">python</span> <span class="n">main</span><span class="p">.</span><span class="n">py</span>
+</code></pre></div>
+<p>Windows 也可以直接运行：</p>
+<div class="highlight"><pre><span></span><code>src/sign_braking/main.bat
+</code></pre></div>
+<p><code>main.bat</code> 会尝试激活上级目录中的 <code>.venv</code>，并在 CARLA 未运行时尝试启动默认路径下的 <code>CarlaUE4.exe</code>。</p>
+<p>常用参数：</p>
+<div class="highlight"><pre><span></span><code><span class="n">python</span> <span class="n">main</span><span class="p">.</span><span class="n">py</span> <span class="p">-</span><span class="n">-host</span> <span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span> <span class="p">-</span><span class="n">-port</span> <span class="n">2000</span> <span class="p">-</span><span class="n">-duration</span> <span class="n">180</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--host</code></td>
+<td><code>localhost</code></td>
+<td>CARLA 服务地址</td>
+</tr>
+<tr>
+<td><code>--port</code></td>
+<td><code>2000</code></td>
+<td>CARLA RPC 端口</td>
+</tr>
+<tr>
+<td><code>--duration</code></td>
+<td><code>120</code></td>
+<td>仿真运行时长，单位秒</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-运行流程">4. 运行流程</h2>
+<ol>
+<li>连接 CARLA；首次连接失败时最多等待 120 秒。</li>
+<li>在当前地图出生点附近生成 8 个道路标志牌作为交通标志替代物。</li>
+<li>生成特斯拉 Model 3 自车、10 辆自动驾驶社会车辆和车载 RGB 相机。</li>
+<li>将 CARLA 图像转换为 NumPy 数组并送入 YOLOv8。</li>
+<li>根据车辆位置和前方航点计算转向角。</li>
+<li>综合红灯状态、前方标志牌距离和 YOLO 检测结果生成制动决策。</li>
+<li>每个控制周期只下发一次 <code>VehicleControl</code>，避免油门覆盖刹车。</li>
+<li>到达运行时长、用户按 <code>Esc</code> 或关闭 Pygame 窗口后，清理所有生成的 actor。</li>
+</ol>
+<h2 id="5-控制逻辑">5. 控制逻辑</h2>
+<h3 id="51-转向控制">5.1 转向控制</h3>
+<p>程序取车辆当前位置对应的道路航点，并选择前方约 2 米的航点作为目标。通过车辆前向向量和目标方向的夹角计算转向角：</p>
+<div class="highlight"><pre><span></span><code><span class="n">direction</span> <span class="o">=</span> <span class="n">target_location</span> <span class="o">-</span> <span class="n">vehicle_location</span>
+<span class="n">angle</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">acos</span><span class="p">(</span>
+    <span class="n">dot</span> <span class="o">/</span> <span class="p">(</span><span class="n">norm_forward</span> <span class="o">*</span> <span class="n">norm_direction</span> <span class="o">+</span> <span class="mf">1e-5</span><span class="p">)</span>
+<span class="p">)</span>
+</code></pre></div>
+<p>再将角度限制在 <code>[-1, 1]</code> 后作为 <code>steer</code> 输入。</p>
+<h3 id="52-制动条件">5.2 制动条件</h3>
+<p>满足以下任一条件时进入制动状态：</p>
+<ul>
+<li>车辆前方交通灯为红灯；</li>
+<li>前方最近标志牌的水平距离小于 15 米；</li>
+<li>YOLO 检测到类别为 <code>stop sign</code>、置信度大于 0.5 的目标。</li>
+</ul>
+<p>核心判断如下：</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span> <span class="n">traffic_light</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">traffic_light</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="n">carla</span><span class="o">.</span><span class="n">TrafficLightState</span><span class="o">.</span><span class="n">Red</span><span class="p">:</span>
+    <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"traffic light RED"</span>
+
+<span class="n">distance</span> <span class="o">=</span> <span class="n">nearest_sign_ahead</span><span class="p">(</span><span class="n">vehicle</span><span class="p">,</span> <span class="n">signs</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">distance</span> <span class="o">&lt;</span> <span class="mf">15.0</span><span class="p">:</span>
+    <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"sign </span><span class="si">{:.1f}</span><span class="s2"> m ahead"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">distance</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="53-单帧控制指令">5.3 单帧控制指令</h3>
+<p>原始版本可能在同一帧先设置油门，再设置刹车，导致刹车被覆盖。当前版本每个周期只构造一次控制对象：</p>
+<div class="highlight"><pre><span></span><code><span class="n">control</span> <span class="o">=</span> <span class="n">carla</span><span class="o">.</span><span class="n">VehicleControl</span><span class="p">()</span>
+<span class="n">control</span><span class="o">.</span><span class="n">steer</span> <span class="o">=</span> <span class="n">steer</span>
+
+<span class="k">if</span> <span class="n">brake</span><span class="p">:</span>
+    <span class="n">control</span><span class="o">.</span><span class="n">throttle</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">control</span><span class="o">.</span><span class="n">brake</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">control</span><span class="o">.</span><span class="n">throttle</span> <span class="o">=</span> <span class="mf">0.5</span>
+    <span class="n">control</span><span class="o">.</span><span class="n">brake</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+<span class="n">vehicle</span><span class="o">.</span><span class="n">apply_control</span><span class="p">(</span><span class="n">control</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="6-运行效果图">6. 运行效果图</h2>
+<p>驾驶员视角：</p>
+<p><img alt="驾驶员视角" src="image/01_driver_view.png"/></p>
+<p>车辆检测视角：</p>
+<p><img alt="车辆检测视角" src="image/02_detected_vehicle.png"/></p>
+<p>旁观视角：</p>
+<p><img alt="旁观视角" src="image/03_spectator_view.png"/></p>
+<p>车辆运行测试：</p>
+<p><img alt="车辆运行测试" src="image/04_vehicle_test.png"/></p>
+<h2 id="7-实测结果">7. 实测结果</h2>
+<p>在 CARLA 0.9.15 中运行可靠刹车版本时，车辆能够沿道路行驶，并在前方标志牌接近时持续减速。一次实测的终端输出为：</p>
+<div class="highlight"><pre><span></span><code>[DRIVE] cruising (speed 0.0 km/h)
+[BRAKE] sign 14.4 m ahead (speed 42.4 km/h)
+[BRAKE] sign 11.9 m ahead (speed 39.6 km/h)
+[BRAKE] sign  7.5 m ahead (speed 26.7 km/h)
+[BRAKE] sign  5.4 m ahead (speed  7.9 km/h)
+[BRAKE] sign  5.3 m ahead (speed  0.6 km/h)
+</code></pre></div>
+<p>红灯判断也能够触发制动逻辑。运行结束后，脚本会尝试销毁车辆、相机、交通参与者和标志牌。</p>
+<h2 id="8-相对原始项目的修改">8. 相对原始项目的修改</h2>
+<ol>
+<li>
+<p><strong>替换不可用的标志牌蓝图。</strong><br/>
+   当前 CARLA 0.9.15 蓝图库中未找到 <code>static.prop.stop</code> 和 <code>static.prop.speedlimit.*</code>，因此使用 <code>streetsign</code>、<code>streetsign01</code>、<code>streetsign04</code> 和 <code>busstop</code> 等现有道具作为替代。</p>
+</li>
+<li>
+<p><strong>增加基于空间距离的制动判据。</strong><br/>
+   YOLOv8n 是 COCO 通用模型，在 CARLA 合成画面上的 STOP 标志检出不稳定。当前版本保留 YOLO 输出，但主要使用前方标志牌距离和红灯状态控制车辆。</p>
+</li>
+<li>
+<p><strong>修复控制指令覆盖问题。</strong><br/>
+   每个控制周期只下发一次 <code>VehicleControl</code>，制动时油门归零，避免油门指令覆盖刹车。</p>
+</li>
+<li>
+<p><strong>增加道路尽头保护。</strong><br/>
+   当 <code>waypoint.next(2.0)</code> 返回空列表时跳过本帧转向更新，避免索引错误。</p>
+</li>
+<li>
+<p><strong>修复交通灯 API。</strong><br/>
+   将不存在的 <code>get_traffic_light_state()</code> 改为 <code>get_traffic_light()</code>，并读取 <code>carla.TrafficLightState.Red</code>。</p>
+</li>
+<li>
+<p><strong>统一运行入口和路径查找。</strong><br/>
+   模型路径优先读取 <code>YOLO_MODEL_PATH</code>，其次查找模块内 <code>models/yolov8n.pt</code>，并兼容旧项目目录。CARLA 连接支持等待重试，运行时长和连接参数可通过命令行传入。</p>
+</li>
+</ol>
+<h2 id="9-已知限制">9. 已知限制</h2>
+<ul>
+<li>替代标志牌不是真实 STOP 标志资产，视觉语义与交通标志不完全一致。</li>
+<li>YOLOv8n 不能读取限速牌中的数字，因此当前版本没有完整的限速值 OCR 控制。</li>
+<li>CPU 模式下推理较慢，实际帧率可能约为 3–5 FPS。</li>
+<li>不同地图的道路、出生点和道具数量可能影响生成结果。</li>
+<li>若异常退出导致 actor 残留，需要重启 CARLA 或手动清理场景。</li>
+</ul>
+<h2 id="10-后续改进">10. 后续改进</h2>
+<ul>
+<li>使用真实交通标志数据集训练或微调检测模型。</li>
+<li>接入 OCR 模块识别限速数字，并根据车速、制动距离和加速度设计纵向控制。</li>
+<li>增加 CSV/JSON 日志，记录时间、车速、目标距离、刹车状态、YOLO 类别和置信度。</li>
+<li>增加连续运行录屏、统计图表和多场景对比实验。</li>
+<li>若扩展到无人机或空地协同，应拆分到独立模块，例如 <code>vehicle_tracking</code> 或 <code>drone_following</code>，避免模块名过于宽泛。</li>
+</ul>
+<h2 id="11-来源与代码">11. 来源与代码</h2>
+<ul>
+<li>原始项目：<a href="https://github.com/Akhila-ch-40/Maintaining-Sign-Boards">Akhila-ch-40/Maintaining-Sign-Boards</a></li>
+<li>本模块源码：<a href="../../src/sign_braking/main.py"><code>src/sign_braking/main.py</code></a></li>
+<li>课程要求的模块名为两个英文单词并使用下划线分隔，因此统一命名为 <code>sign_braking</code>。</li>
+</ul></div>
+</div>
+</div><footer>
+<div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
+<a class="btn btn-neutral float-left" href="../g1_locomotion/" title="宇树G1人形机器人行走"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+</div>
+<hr/>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+<span><a href="../g1_locomotion/" style="color: #fcfcfc">« 前一页</a></span>
+</span>
+</div>
+<script src="../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "..";</script>
+<script src="../js/theme_extra.js"></script>
+<script src="../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../js/umlconvert.js"></script>
+<script src="../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>
