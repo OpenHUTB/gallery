@@ -15,6 +15,7 @@ title: 主页
     - [mkdocs简介](#mkdocs)
     - [手势控制无人机](#gesture_control)
     - [宇树G1人形机器人双足行走](#g1_locomotion)
+    - [交通标志检测与可靠制动](#sign_braking)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -40,6 +41,10 @@ title: 主页
 ### 1.1 [__宇树G1人形机器人双足行走__](./g1_locomotion/README.md) <span id="g1_locomotion"></span>
 
 基于强化学习预训练策略（`unitree_rl_gym`）的 MuJoCo 宇树 G1（12-DoF）双足行走控制：极简安装、一键运行、原理架构、实测曲线与多视角效果图。
+
+### 1.1 [__交通标志检测与可靠制动__](./sign_braking/README.md) <span id="sign_braking"></span>
+
+基于 CARLA 0.9.15、YOLOv8 和空间距离判据的交通标志检测与车辆制动模块：包含统一运行入口、Windows 一键脚本、依赖清单、实测速度日志和多视角运行效果图。
 
 * mermaid 图表渲染支持
 
