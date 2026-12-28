@@ -1,0 +1,6 @@
+logs/
+__pycache__/
+*.pyc
+models/culane_18.pth
+models/culane_18.pth.part
+*.png
