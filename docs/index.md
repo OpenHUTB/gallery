@@ -17,6 +17,7 @@ title: 主页
     - [宇树G1人形机器人双足行走](#g1_locomotion)
     - [交通标志检测与可靠制动](#sign_braking)
     - [无人机航点飞行与图像采集](#waypoint_capture)
+    - [自适应巡航控制](#adaptive_cruise)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -50,6 +51,10 @@ title: 主页
 ### 1.1 [__无人机航点飞行与图像采集__](./waypoint_capture/README.md) <span id="waypoint_capture"></span>
 
 基于 AirSim 的无人机航点导航，支持自定义航线、飞行速度和到点误差检查。
+
+### 1.1 [__自适应巡航控制__](./adaptive_cruise/README.md) <span id="adaptive_cruise"></span>
+
+基于 CARLA 0.9.13/0.9.15、PPO 强化学习、语义分割 CNN、YOLOv8 与 UFLD 车道线检测的端到端自适应巡航控制（ACC）模块：包含统一运行入口、权重下载脚本、控制架构说明与多模态运行效果图。
 
 * mermaid 图表渲染支持
 
