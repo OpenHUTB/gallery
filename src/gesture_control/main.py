@@ -15,6 +15,7 @@ Improvements over the original ``gesture_controller.py``:
     7. Frame-rate independent velocity shaping (acceleration limit + low-pass).
     8. Gesture switch cooldown and rate-limited yaw command.
     9. Per-frame flight logger (CSV) for plotting speed / altitude curves.
+    10. Hand input quality gate (handedness score + landmark bounds).
 
 Usage:
     python main.py
@@ -80,6 +81,8 @@ VOTE_WINDOW = 5
 HISTORY_LENGTH = 16
 LOST_HOVER_DELAY = 2.0
 SWITCH_COOLDOWN = 0.3
+MIN_HAND_SCORE = 0.8
+EDGE_MARGIN = 0.03
 DEFAULT_LOG_PATH = MODULE_DIR / "logs" / "flight_log.csv"
 
 
@@ -120,6 +123,14 @@ def get_args():
         "--log-path", type=str, default=str(DEFAULT_LOG_PATH),
         help="CSV path for per-frame flight log; empty string disables logging"
     )
+    parser.add_argument(
+        "--min-hand-score", type=float, default=MIN_HAND_SCORE,
+        help="minimum handedness confidence to accept a hand; 0 disables it"
+    )
+    parser.add_argument(
+        "--edge-margin", type=float, default=EDGE_MARGIN,
+        help="landmarks outside [margin, 1-margin] mark the hand as clipped; 0 disables it"
+    )
     return parser.parse_args()
 
 
@@ -156,6 +167,24 @@ def check_safety_bounds(position, max_altitude, max_radius):
     if radius > max_radius:
         return "radius limit (%.1f m)" % max_radius
     return ""
+
+
+def check_hand_quality(hand_landmarks, handedness, min_score, edge_margin):
+    """Return (is_valid, score, reason) for the detected hand.
+
+    A hand is rejected when the handedness confidence is too low or any of
+    the 21 landmarks lies too close to the image border (clipped hand), since
+    the TFLite classifier was trained on complete, centered right hands.
+    """
+    score = handedness.classification[0].score
+    if min_score > 0 and score < min_score:
+        return False, score, "LOW_SCORE"
+    if edge_margin > 0:
+        for landmark in hand_landmarks.landmark:
+            if not (edge_margin <= landmark.x <= 1.0 - edge_margin
+                    and edge_margin <= landmark.y <= 1.0 - edge_margin):
+                return False, score, "CLIPPED"
+    return True, score, ""
 
 
 def calc_bounding_rect(image, landmarks):
@@ -341,6 +370,7 @@ def main():
     safety_hits = 0
     lost_hovers = 0
     switch_count = 0
+    low_quality_frames = 0
     last_seen_time = time.time()
     lost_hover_active = False
     last_frame_time = time.monotonic()
@@ -360,7 +390,7 @@ def main():
         log_file = open(log_path, "w", newline="", encoding="utf-8")
         log_writer = csv.DictWriter(log_file, fieldnames=[
             "t", "state", "gesture", "cmd_vx", "cmd_vy", "cmd_vz", "cmd_yaw",
-            "real_vx", "real_vy", "real_vz", "altitude", "fps",
+            "real_vx", "real_vy", "real_vz", "altitude", "fps", "hand_score",
         ])
         log_writer.writeheader()
         print("Flight log:", log_path, flush=True)
@@ -390,7 +420,20 @@ def main():
         rgb.flags.writeable = True
 
         warning = ""
-        if results.multi_hand_landmarks is not None:
+        hand_detected = results.multi_hand_landmarks is not None
+        hand_score = 0.0
+        quality_reason = ""
+        if hand_detected:
+            quality_ok, hand_score, quality_reason = check_hand_quality(
+                results.multi_hand_landmarks[0],
+                results.multi_handedness[0],
+                args.min_hand_score,
+                args.edge_margin,
+            )
+        else:
+            quality_ok = False
+
+        if quality_ok:
             last_seen_time = time.time()
             if lost_hover_active:
                 lost_hover_active = False
@@ -462,6 +505,10 @@ def main():
 
                 controller.handle_gesture(active_instruction, quad_vel, dt)
         else:
+            # Rejected hand (low confidence / clipped) is treated like no hand:
+            # it never refreshes last_seen_time and never enters the vote.
+            if hand_detected:
+                low_quality_frames += 1
             point_history.append([0, 0])
             sign_history.clear()
             lost_seconds = time.time() - last_seen_time
@@ -471,18 +518,31 @@ def main():
                     controller.client.hoverAsync().join()
                     lost_hover_active = True
                     lost_hovers += 1
-                    print("No hand for %.1f s: hovering." % lost_seconds)
+                    print("No valid hand for %.1f s: hovering." % lost_seconds)
                 active_instruction = "Stop"
                 state = "LOST_HOVER"
-                draw_overlay_text(
-                    debug_image, "LOST: HOVERING (%.1fs)" % lost_seconds,
-                    60, color=(0, 0, 255))
+                if hand_detected:
+                    draw_overlay_text(
+                        debug_image,
+                        "LOW CONFIDENCE (%s, %.2f): HOVERING"
+                        % (quality_reason, hand_score),
+                        60, color=(0, 0, 255))
+                else:
+                    draw_overlay_text(
+                        debug_image, "LOST: HOVERING (%.1fs)" % lost_seconds,
+                        60, color=(0, 0, 255))
             else:
                 controller.smooth_decay(quad_vel, dt)
                 active_instruction = "Stop"
-                state = "DECAY"
-                draw_overlay_text(
-                    debug_image, "No gesture detected (%.1fs)" % lost_seconds, 60)
+                state = "LOW_CONFIDENCE" if hand_detected else "DECAY"
+                if hand_detected:
+                    draw_overlay_text(
+                        debug_image,
+                        "LOW CONFIDENCE (%s, %.2f)" % (quality_reason, hand_score),
+                        60, color=(0, 165, 255))
+                else:
+                    draw_overlay_text(
+                        debug_image, "No gesture detected (%.1fs)" % lost_seconds, 60)
 
         debug_image = draw_point_history(debug_image, point_history)
         draw_overlay_text(debug_image, "FPS:" + str(fps), 30)
@@ -506,6 +566,7 @@ def main():
                 "real_vz": round(quad_vel.z_val, 3),
                 "altitude": round(-pos.z_val, 3),
                 "fps": round(fps, 1),
+                "hand_score": round(hand_score, 3),
             })
 
         cv.imshow("Hand Gesture Recognition", debug_image)
@@ -519,8 +580,9 @@ def main():
         log_file.close()
     final = controller.client.getMultirotorState().kinematics_estimated.position
     print("Session finished in %.1f s, safety interventions: %d, "
-          "lost-hand hovers: %d, gesture switches: %d"
-          % (time.time() - start_time, safety_hits, lost_hovers, switch_count))
+          "lost-hand hovers: %d, gesture switches: %d, low-quality frames: %d"
+          % (time.time() - start_time, safety_hits, lost_hovers,
+             switch_count, low_quality_frames))
     print("Final position: x=%.2f, y=%.2f, z=%.2f"
           % (final.x_val, final.y_val, final.z_val))
 
