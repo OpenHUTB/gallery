@@ -64,6 +64,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#8-关键原理">8. 关键原理</a>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#9-实测数据分析">9. 实测数据分析</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#消融对比实验">消融对比实验</a>
+</li>
+</ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#10-常见问题">10. 常见问题</a>
 </li>
@@ -145,6 +149,7 @@
 │   ├── main.py                      # 一键运行入口
 │   ├── airsim_controller.py         # AirSim 飞行控制与手势指令映射
 │   ├── plot_flight_log.py           # 飞行日志绘图脚本（速度/高度曲线）
+│   ├── compare_ablation.py          # 消融对比脚本（退化版 vs 完整版）
 │   ├── KeyController.py             # 键盘备用控制（pynput）
 │   ├── requirements.txt             # 依赖版本清单
 │   ├── airsim_functions/orbit.py    # 原项目的绕飞辅助模块
@@ -182,6 +187,11 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>plot_flight_log.py
 </code></pre></div>
 <p>默认读取 <code>logs/flight_log.csv</code>，输出 <code>logs/flight_curves.png</code>；也可指定路径 <code>python plot_flight_log.py path/to/log.csv -o out.png</code>。</p>
+<p>若要复现消融对比实验，先运行一次关闭防抖与输入门限的退化版，再运行默认完整版，最后生成对比表与柱状图：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py<span class="w"> </span>--vote-window<span class="w"> </span><span class="m">1</span><span class="w"> </span>--switch-cooldown<span class="w"> </span><span class="m">0</span><span class="w"> </span>--lost-hover-delay<span class="w"> </span><span class="m">0</span><span class="w"> </span>--min-hand-score<span class="w"> </span><span class="m">0</span><span class="w"> </span>--edge-margin<span class="w"> </span><span class="m">0</span><span class="w"> </span>--log-path<span class="w"> </span>logs/ablation_baseline.csv
+python<span class="w"> </span>main.py
+python<span class="w"> </span>compare_ablation.py<span class="w"> </span>logs/ablation_baseline.csv<span class="w"> </span>logs/flight_log.csv
+</code></pre></div>
 <p>可选参数：</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py<span class="w"> </span>--device<span class="w"> </span><span class="m">0</span><span class="w"> </span>--hover-altitude<span class="w"> </span><span class="m">2</span>.0<span class="w"> </span>--initial-yaw<span class="w"> </span><span class="m">180</span><span class="w"> </span>--max-velocity<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-altitude<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-radius<span class="w"> </span><span class="m">15</span>
 </code></pre></div>
@@ -243,6 +253,16 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <td><code>--log-path</code></td>
 <td><code>logs/flight_log.csv</code></td>
 <td>逐帧飞行日志 CSV 路径，留空则不记录</td>
+</tr>
+<tr>
+<td><code>--min-hand-score</code></td>
+<td>0.8</td>
+<td>MediaPipe 左右手分类置信度门限，低于该值视为无效手，设为 0 关闭</td>
+</tr>
+<tr>
+<td><code>--edge-margin</code></td>
+<td>0.03</td>
+<td>21 个关键点距画面边缘的最小归一化距离，任一越界即视为手被裁切，设为 0 关闭</td>
 </tr>
 </tbody>
 </table>
@@ -324,6 +344,8 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <p><img alt="手势丢失超时保护" src="image/05_lost_hover.png"/></p>
 <p>飞行数据曲线（红色竖带为失联悬停区间，上图为指令/实测水平速度，中图为高度，下图为垂直速度与角速度）：</p>
 <p><img alt="飞行数据曲线" src="image/06_flight_curves.png"/></p>
+<p>消融对比实验（退化版与完整版的指令水平速度曲线及稳定性指标）：</p>
+<p><img alt="消融对比" src="image/07_ablation_comparison.png"/></p>
 <h2 id="7-相对原仓库的改进">7. 相对原仓库的改进</h2>
 <ol>
 <li><strong>统一入口与路径自适应</strong>：以 <code>main.py</code> 一键运行，模型、标签均按 <code>__file__</code> 定位，不再依赖当前工作目录或外部 <code>PYTHONPATH</code>。</li>
@@ -335,6 +357,7 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <li><strong>帧率解耦的速度平滑</strong>：把原代码每帧固定 <code>+1 m/s</code> 的阶跃加速改为基于真实时间间隔 <code>Δt</code> 的一阶响应与加速度限幅，在 15 FPS 与 60 FPS 下得到一致的速度曲线，飞行更平顺。</li>
 <li><strong>手势切换冷却与角速度平滑</strong>：新手势需保持稳定并超过冷却时间 <code>T_cool = 0.3 s</code> 才替换当前指令，安全越界时则立即覆盖为 <code>Stop</code>；偏航角速度同样做一阶响应与角加速度限幅（上限 <code>40°/s</code>、角加速度 <code>120°/s²</code>），抑制单帧误识别造成的突然甩头。</li>
 <li><strong>逐帧飞行日志与可视化</strong>：主循环记录时间戳、状态、当前指令、指令/实测速度、高度与 FPS，退出时写入 CSV；配套 <code>plot_flight_log.py</code> 输出速度、高度、垂直速度与角速度曲线，便于定量分析控制效果。</li>
+<li><strong>输入质量门限</strong>：只有左右手分类置信度 <code>score ≥ 0.8</code> 且 21 个关键点全部位于画面内（距边缘 ≥ 0.03）才刷新失联计时并进入多数表决；低置信度或手部被裁切时画面提示 <code>LOW CONFIDENCE</code>，不向控制器下发新指令，从输入侧抑制误识别。</li>
 </ol>
 <h2 id="8-关键原理">8. 关键原理</h2>
 <ul>
@@ -350,6 +373,7 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 <li><strong>手势丢失判定</strong>：记录最近一次检测到手的时间 <code>t_last</code>，若 <code>t - t_last ≥ T_lost</code> 则进入悬停状态且不再下发手势速度；检测到手时重置 <code>t_last</code> 并退出悬停状态。</li>
 <li><strong>切换冷却</strong>：设当前生效指令为 <code>g_active</code>，候选表决结果为 <code>g_t</code>，仅当 <code>g_t ≠ g_active</code> 且 <code>t - t_switch ≥ T_cool</code> 时更新 <code>g_active ← g_t</code>、<code>t_switch ← t</code>；安全包络触发时不受冷却限制，立即置为 <code>Stop</code>。</li>
 <li><strong>角速度平滑</strong>：<code>YawMode(True, ω)</code> 的第二个参数为角速度（°/s），对目标角速度 <code>ω*</code> 复用同样的一阶限幅：<code>Δω = clip(α_ω(ω* − ω), −a_ω·Δt, a_ω·Δt)</code>，其中 <code>τ_ω = 0.15 s</code>、<code>a_ω = 120°/s²</code>、<code>|ω*| ≤ 40°/s</code>。</li>
+<li><strong>输入质量判定</strong>：设 <code>s</code> 为 MediaPipe 左右手分类置信度，<code>(x_i, y_i)</code> 为 21 个关键点归一化坐标，有效手需同时满足 <code>s ≥ s_min</code>（默认 0.8）与 <code>m ≤ x_i, y_i ≤ 1 − m</code>（默认 <code>m = 0.03</code>）；否则本帧不计入表决、不刷新 <code>t_last</code>，并按 <code>LOW_CONFIDENCE</code> 状态处理。</li>
 </ul>
 <h2 id="9-实测数据分析">9. 实测数据分析</h2>
 <p>在学校版 AirSim 1.8.1 Blocks 场景中完成一组 42.3 s 的短时实测（370 帧，平均 8.9 FPS），统计如下：</p>
@@ -384,6 +408,55 @@ pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </s
 </tbody>
 </table>
 <p>从 <a href="image/06_flight_curves.png">飞行数据曲线</a> 可见：粉色竖带内无手，指令与实测速度均为 0、高度保持不变，说明失联悬停生效；<code>Front</code> 段指令速度按加速度上限平滑爬升，实测速度因机体惯性滞后并平滑收敛，无阶跃突变；<code>Pointer</code> 画圈段角速度在 0 与 −40°/s 之间平滑切换，未出现瞬时甩头。</p>
+<h3 id="消融对比实验">消融对比实验</h3>
+<p>在同一环境与相近手势序列下，分别运行退化版（关闭表决、冷却、失联悬停与输入门限）与完整版，由 <code>compare_ablation.py</code> 统计如下：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>退化版（37.6 s / 264 帧）</th>
+<th>完整版（68.6 s / 874 帧）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>指令切换次数</td>
+<td>26</td>
+<td>11</td>
+</tr>
+<tr>
+<td>单位时间切换次数（次/分钟）</td>
+<td>41.5</td>
+<td>9.6</td>
+</tr>
+<tr>
+<td>水平速度抖动 <code>mean(|Δv|)</code></td>
+<td>0.124</td>
+<td>0.043</td>
+</tr>
+<tr>
+<td>垂直速度抖动</td>
+<td>0.018</td>
+<td>0.005</td>
+</tr>
+<tr>
+<td>角速度抖动</td>
+<td>1.538</td>
+<td>0.329</td>
+</tr>
+<tr>
+<td><code>LOW_CONFIDENCE</code> 拦截帧</td>
+<td>0</td>
+<td>17</td>
+</tr>
+<tr>
+<td>安全干预帧</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>完整版在 <a href="image/07_ablation_comparison.png">消融对比图</a> 中的速度曲线没有退化版 10 s、19 s、32 s 附近的单帧误触发尖峰，单位时间指令切换率由 41.5 次/分钟降到 9.6 次/分钟，水平、垂直与角速度抖动均明显下降；同时输入质量门限拦下 17 帧低置信度/裁切输入。说明多数表决、切换冷却、失联悬停与输入质量门限共同抑制了误触发。两组安全干预均为 0，未发生越界。</p>
 <h2 id="10-常见问题">10. 常见问题</h2>
 <ul>
 <li><strong>始终识别为 <code>Back</code></strong>：模型只用右手训练，请切换为右手并正对镜头。</li>
