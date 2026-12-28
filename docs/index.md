@@ -16,6 +16,7 @@ title: 主页
     - [手势控制无人机](#gesture_control)
     - [宇树G1人形机器人双足行走](#g1_locomotion)
     - [交通标志检测与可靠制动](#sign_braking)
+    - [无人机航点飞行与图像采集](#waypoint_capture)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -45,6 +46,10 @@ title: 主页
 ### 1.1 [__交通标志检测与可靠制动__](./sign_braking/README.md) <span id="sign_braking"></span>
 
 基于 CARLA 0.9.15、YOLOv8 和空间距离判据的交通标志检测与车辆制动模块：包含统一运行入口、Windows 一键脚本、依赖清单、实测速度日志和多视角运行效果图。
+
+### 1.1 [__无人机航点飞行与图像采集__](./waypoint_capture/README.md) <span id="waypoint_capture"></span>
+
+基于 AirSim 的无人机航点导航，支持自定义航线、飞行速度和到点误差检查。
 
 * mermaid 图表渲染支持
 
