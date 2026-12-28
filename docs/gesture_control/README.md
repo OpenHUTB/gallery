@@ -22,6 +22,7 @@
 │   ├── main.py                      # 一键运行入口
 │   ├── airsim_controller.py         # AirSim 飞行控制与手势指令映射
 │   ├── plot_flight_log.py           # 飞行日志绘图脚本（速度/高度曲线）
+│   ├── compare_ablation.py          # 消融对比脚本（退化版 vs 完整版）
 │   ├── KeyController.py             # 键盘备用控制（pynput）
 │   ├── requirements.txt             # 依赖版本清单
 │   ├── airsim_functions/orbit.py    # 原项目的绕飞辅助模块
@@ -71,6 +72,14 @@ python plot_flight_log.py
 
 默认读取 `logs/flight_log.csv`，输出 `logs/flight_curves.png`；也可指定路径 `python plot_flight_log.py path/to/log.csv -o out.png`。
 
+若要复现消融对比实验，先运行一次关闭防抖与输入门限的退化版，再运行默认完整版，最后生成对比表与柱状图：
+
+```bash
+python main.py --vote-window 1 --switch-cooldown 0 --lost-hover-delay 0 --min-hand-score 0 --edge-margin 0 --log-path logs/ablation_baseline.csv
+python main.py
+python compare_ablation.py logs/ablation_baseline.csv logs/flight_log.csv
+```
+
 可选参数：
 
 ```bash
@@ -89,6 +98,8 @@ python main.py --device 0 --hover-altitude 2.0 --initial-yaw 180 --max-velocity 
 | `--lost-hover-delay` | 2.0 | 连续无手超过该秒数自动悬停，设为 0 关闭 |
 | `--switch-cooldown` | 0.3 | 两次不同手势指令之间的最小间隔（s），设为 0 关闭 |
 | `--log-path` | `logs/flight_log.csv` | 逐帧飞行日志 CSV 路径，留空则不记录 |
+| `--min-hand-score` | 0.8 | MediaPipe 左右手分类置信度门限，低于该值视为无效手，设为 0 关闭 |
+| `--edge-margin` | 0.03 | 21 个关键点距画面边缘的最小归一化距离，任一越界即视为手被裁切，设为 0 关闭 |
 
 ## 5. 手势对照表
 
@@ -133,6 +144,10 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 
 ![飞行数据曲线](./image/06_flight_curves.png)
 
+消融对比实验（退化版与完整版的指令水平速度曲线及稳定性指标）：
+
+![消融对比](./image/07_ablation_comparison.png)
+
 ## 7. 相对原仓库的改进
 
 1. **统一入口与路径自适应**：以 `main.py` 一键运行，模型、标签均按 `__file__` 定位，不再依赖当前工作目录或外部 `PYTHONPATH`。
@@ -144,6 +159,7 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 7. **帧率解耦的速度平滑**：把原代码每帧固定 `+1 m/s` 的阶跃加速改为基于真实时间间隔 `Δt` 的一阶响应与加速度限幅，在 15 FPS 与 60 FPS 下得到一致的速度曲线，飞行更平顺。
 8. **手势切换冷却与角速度平滑**：新手势需保持稳定并超过冷却时间 `T_cool = 0.3 s` 才替换当前指令，安全越界时则立即覆盖为 `Stop`；偏航角速度同样做一阶响应与角加速度限幅（上限 `40°/s`、角加速度 `120°/s²`），抑制单帧误识别造成的突然甩头。
 9. **逐帧飞行日志与可视化**：主循环记录时间戳、状态、当前指令、指令/实测速度、高度与 FPS，退出时写入 CSV；配套 `plot_flight_log.py` 输出速度、高度、垂直速度与角速度曲线，便于定量分析控制效果。
+10. **输入质量门限**：只有左右手分类置信度 `score ≥ 0.8` 且 21 个关键点全部位于画面内（距边缘 ≥ 0.03）才刷新失联计时并进入多数表决；低置信度或手部被裁切时画面提示 `LOW CONFIDENCE`，不向控制器下发新指令，从输入侧抑制误识别。
 
 ## 8. 关键原理
 
@@ -162,6 +178,7 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 - **手势丢失判定**：记录最近一次检测到手的时间 `t_last`，若 `t - t_last ≥ T_lost` 则进入悬停状态且不再下发手势速度；检测到手时重置 `t_last` 并退出悬停状态。
 - **切换冷却**：设当前生效指令为 `g_active`，候选表决结果为 `g_t`，仅当 `g_t ≠ g_active` 且 `t - t_switch ≥ T_cool` 时更新 `g_active ← g_t`、`t_switch ← t`；安全包络触发时不受冷却限制，立即置为 `Stop`。
 - **角速度平滑**：`YawMode(True, ω)` 的第二个参数为角速度（°/s），对目标角速度 `ω*` 复用同样的一阶限幅：`Δω = clip(α_ω(ω* − ω), −a_ω·Δt, a_ω·Δt)`，其中 `τ_ω = 0.15 s`、`a_ω = 120°/s²`、`|ω*| ≤ 40°/s`。
+- **输入质量判定**：设 `s` 为 MediaPipe 左右手分类置信度，`(x_i, y_i)` 为 21 个关键点归一化坐标，有效手需同时满足 `s ≥ s_min`（默认 0.8）与 `m ≤ x_i, y_i ≤ 1 − m`（默认 `m = 0.03`）；否则本帧不计入表决、不刷新 `t_last`，并按 `LOW_CONFIDENCE` 状态处理。
 
 ## 9. 实测数据分析
 
@@ -176,6 +193,22 @@ Pointer 画圈旋转（`Right hand:Pointer` + 绿色指尖轨迹）：
 | 飞行高度 | 1.81 m → −0.12 m（下降过程正常，未越界） |
 
 从 [飞行数据曲线](./image/06_flight_curves.png) 可见：粉色竖带内无手，指令与实测速度均为 0、高度保持不变，说明失联悬停生效；`Front` 段指令速度按加速度上限平滑爬升，实测速度因机体惯性滞后并平滑收敛，无阶跃突变；`Pointer` 画圈段角速度在 0 与 −40°/s 之间平滑切换，未出现瞬时甩头。
+
+### 消融对比实验
+
+在同一环境与相近手势序列下，分别运行退化版（关闭表决、冷却、失联悬停与输入门限）与完整版，由 `compare_ablation.py` 统计如下：
+
+| 指标 | 退化版（37.6 s / 264 帧） | 完整版（68.6 s / 874 帧） |
+| --- | --- | --- |
+| 指令切换次数 | 26 | 11 |
+| 单位时间切换次数（次/分钟） | 41.5 | 9.6 |
+| 水平速度抖动 `mean(|Δv|)` | 0.124 | 0.043 |
+| 垂直速度抖动 | 0.018 | 0.005 |
+| 角速度抖动 | 1.538 | 0.329 |
+| `LOW_CONFIDENCE` 拦截帧 | 0 | 17 |
+| 安全干预帧 | 0 | 0 |
+
+完整版在 [消融对比图](./image/07_ablation_comparison.png) 中的速度曲线没有退化版 10 s、19 s、32 s 附近的单帧误触发尖峰，单位时间指令切换率由 41.5 次/分钟降到 9.6 次/分钟，水平、垂直与角速度抖动均明显下降；同时输入质量门限拦下 17 帧低置信度/裁切输入。说明多数表决、切换冷却、失联悬停与输入质量门限共同抑制了误触发。两组安全干预均为 0，未发生越界。
 
 ## 10. 常见问题
 
