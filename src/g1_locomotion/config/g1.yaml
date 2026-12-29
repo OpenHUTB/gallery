@@ -36,3 +36,18 @@ cmd_init: [0.5, 0.0, 0.0]
 
 # 步态周期（秒）
 gait_period: 0.8
+
+# 速度指令安全边界与加速度限幅（一阶平滑）
+cmd_limits:
+  vx: [-0.5, 1.0]
+  vy: [-0.4, 0.4]
+  vyaw: [-1.0, 1.0]
+cmd_acc_limits: [0.6, 0.5, 1.2]   # [a_vx (m/s^2), a_vy (m/s^2), a_vyaw (rad/s^2)]
+
+# 跌倒判定安全阈值
+fall_z_min: 0.45
+fall_angle_max_deg: 45.0
+
+# 交互模式默认侧向推力脉冲（N / s）
+push_force_n: 150.0
+push_duration_s: 0.15
