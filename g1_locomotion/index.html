@@ -56,6 +56,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#2-仓库目录结构">2. 仓库目录结构</a>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#3-快速上手与一键运行">3. 快速上手与一键运行</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#键盘实时交互控制原生-mujoco-回调零额外依赖">键盘实时交互控制（原生 MuJoCo 回调，零额外依赖）</a>
+</li>
+</ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#4-运行效果展示">4. 运行效果展示</a>
 <ul>
@@ -75,9 +79,17 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#7-实测数据分析">7. 实测数据分析</a>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#8-常见问题">8. 常见问题</a>
+<li class="toctree-l2"><a class="reference internal" href="#8-指令平滑跌倒保护与外力抗扰动消融评测">8. 指令平滑、跌倒保护与外力抗扰动消融评测</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#81-实验-a阶跃变速指令平滑消融对比12-s">8.1 实验 A：阶跃变速指令平滑消融对比（12 s）</a>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#9-开源来源与参考">9. 开源来源与参考</a>
+<li class="toctree-l3"><a class="reference internal" href="#82-实验-b横向外力冲击抗扰动评测8-s--组">8.2 实验 B：横向外力冲击抗扰动评测（8 s / 组）</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#9-常见问题">9. 常见问题</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#10-开源来源与参考">10. 开源来源与参考</a>
 </li>
 </ul>
 </li>
@@ -157,7 +169,8 @@
 <div class="highlight"><pre><span></span><code>.
 ├── src/g1_locomotion/                   # 模块源代码
 │   ├── main.py                          # 一键运行入口（交互式 3D / 无头验证）
-│   ├── controller.py                    # 47 维观测构建、50 Hz 策略推理与 500 Hz PD 控制
+│   ├── controller.py                    # 指令平滑器、跌倒判定、47 维观测与 500 Hz PD 控制
+│   ├── eval_robustness.py               # 一键指令平滑消融与外力抗扰动评测脚本
 │   ├── download_assets.py               # 自动检查并下载 G1 27 个 STL 网格文件
 │   ├── plot_walk_log.py                 # 遥测 CSV 绘图脚本（速度/高度/姿态曲线）
 │   ├── requirements.txt                 # 依赖清单
@@ -178,7 +191,9 @@
             ├── 01_g1_start.png          # 起步阶段（t=0.2s）
             ├── 02_g1_walking_iso.png    # 行走斜视角（t=3.0s）
             ├── 03_g1_walking_side.png   # 行走侧视角（t=6.0s）
-            └── 04_walk_curves.png       # 10 秒实测遥测曲线图
+            ├── 04_walk_curves.png       # 10 秒实测遥测曲线图
+            ├── 05_smooth_ablation.png   # 实验 A：阶跃变速指令平滑消融对比图
+            └── 06_push_recovery.png     # 实验 B：横向外力冲击抗扰动恢复曲线图
 </code></pre></div>
 <blockquote>
 <p>说明：为保持仓库轻量，约 24 MB 的二进制 <code>.STL</code> 网格文件未被提交到 Git，而是在首次运行 <code>main.py</code> 时由 <code>download_assets.py</code> 自动从官方仓库按需拉取到 <code>meshes/</code> 目录。</p>
@@ -200,6 +215,43 @@ python<span class="w"> </span>main.py
 <li><strong>按住 <code>Ctrl</code> + 鼠标左键拖拽机器人</strong>：对机身施加外力，直观测试强化学习策略的抗干扰平衡能力</li>
 <li>退出时自动打印运行摘要并将 50 Hz 遥测数据保存到 <code>logs/walk_log.csv</code></li>
 </ul>
+<h4 id="键盘实时交互控制原生-mujoco-回调零额外依赖">键盘实时交互控制（原生 MuJoCo 回调，零额外依赖）</h4>
+<table>
+<thead>
+<tr>
+<th>按键</th>
+<th>功能</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>W</code> / <code>S</code></td>
+<td>前向速度 <code>vx</code> <code>±0.1 m/s</code></td>
+<td>自动裁剪至 <code>[-0.5, 1.0] m/s</code> 并经加速度限幅平滑生效</td>
+</tr>
+<tr>
+<td><code>A</code> / <code>D</code></td>
+<td>横向速度 <code>vy</code> <code>±0.1 m/s</code></td>
+<td>自动裁剪至 <code>[-0.4, 0.4] m/s</code></td>
+</tr>
+<tr>
+<td><code>Q</code> / <code>E</code></td>
+<td>偏航速度 <code>vyaw</code> <code>±0.2 rad/s</code></td>
+<td>自动裁剪至 <code>[-1.0, 1.0] rad/s</code></td>
+</tr>
+<tr>
+<td><code>X</code></td>
+<td>平滑急停归零</td>
+<td>目标速度置为 <code>(0, 0, 0)</code>，按限幅平滑减速</td>
+</tr>
+<tr>
+<td><code>P</code></td>
+<td>侧向推力脉冲测试</td>
+<td>对骨盆施加 <code>150 N</code>、<code>0.15 s</code> 侧向推力</td>
+</tr>
+</tbody>
+</table>
 <h2 id="4-运行效果展示">4. 运行效果展示</h2>
 <h3 id="起步姿态t--020-sx--001-mz--077-m">起步姿态（t = 0.20 s，x = 0.01 m，z = 0.77 m）</h3>
 <p><img alt="起步姿态" src="image/01_g1_start.png"/></p>
@@ -243,6 +295,21 @@ python<span class="w"> </span>main.py
 <td><code>--duration</code></td>
 <td><code>60.0</code></td>
 <td>仿真持续时长（s）</td>
+</tr>
+<tr>
+<td><code>--no-smooth</code></td>
+<td>关闭</td>
+<td>禁用速度指令加速度限幅平滑（用于消融对比）</td>
+</tr>
+<tr>
+<td><code>--push-time</code></td>
+<td>无</td>
+<td>在指定仿真时刻（s）对骨盆施加侧向推力脉冲</td>
+</tr>
+<tr>
+<td><code>--push-force</code></td>
+<td><code>150.0</code></td>
+<td>侧向推力幅值（N），默认读取 <code>config/g1.yaml</code></td>
 </tr>
 <tr>
 <td><code>--headless</code></td>
@@ -350,13 +417,118 @@ python<span class="w"> </span>main.py<span class="w"> </span>--vx<span class="w"
 </tbody>
 </table>
 <p>从实测曲线可见：机器人在起步后约 0.8 s 内迅速加速到目标速度 <code>0.5 m/s</code> 附近并呈周期性步态稳态前进；骨盆高度全程稳定在 <code>0.770 m ± 0.015 m</code> 范围内，横滚与俯仰摆幅规律且有界，复现效果与官方基准一致。</p>
-<h2 id="8-常见问题">8. 常见问题</h2>
+<h2 id="8-指令平滑跌倒保护与外力抗扰动消融评测">8. 指令平滑、跌倒保护与外力抗扰动消融评测</h2>
+<p>为提升动态变速场景下的执行器安全性与交互体验，本模块新增：</p>
+<ul>
+<li><strong>速度指令安全边界裁剪与加速度限幅（<code>CommandSmoother</code>）</strong>：在每个 <code>50 Hz</code> 控制周期（<code>Δt = 0.02 s</code>）内，先将目标指令裁剪至安全范围（<code>vx ∈ [-0.5, 1.0]</code>、<code>vy ∈ [-0.4, 0.4]</code>、<code>vyaw ∈ [-1.0, 1.0]</code>），再执行斜率限幅：</li>
+</ul>
+<p><code>cmd_k = cmd_{k-1} + clip(cmd_target - cmd_{k-1}, -a_max · Δt, a_max · Δt)</code></p>
+<p>其中 <code>a_max = [0.6 m/s², 0.5 m/s², 1.2 rad/s²]</code>。
+- <strong>跌倒安全判定（<code>check_fallen</code>）</strong>：实时监测骨盆高度与躯干姿态角，当 <code>z &lt; 0.45 m</code> 或 <code>max(|Roll|, |Pitch|) &gt; 45°</code> 时触发告警并记入 CSV 的 <code>fallen</code> 字段。</p>
+<p>一键复现定量评测：</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>src/g1_locomotion
+python<span class="w"> </span>eval_robustness.py<span class="w"> </span>--out-dir<span class="w"> </span>../../docs/g1_locomotion/image
+</code></pre></div>
+<h3 id="81-实验-a阶跃变速指令平滑消融对比12-s">8.1 实验 A：阶跃变速指令平滑消融对比（12 s）</h3>
+<p>在 <code>12 s</code> 仿真内依次下发 4 段突变的变速/转向/反向指令：<code>t=0s (0.5, 0, 0)</code> → <code>t=2.5s (0.9, 0, 0.5)</code> → <code>t=5.5s (-0.2, 0.2, -0.5)</code> → <code>t=8.5s (0.5, 0, 0)</code>，对比结果如下：</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>峰值力矩 (N·m)</th>
+<th>力矩抖动 RMS (N·m)</th>
+<th>均力矩 RMS (N·m)</th>
+<th><code>\|Roll\|max</code> (°)</th>
+<th><code>\|Pitch\|max</code> (°)</th>
+<th><code>Z</code> 标准差 (m)</th>
+<th><code>Z_min</code> (m)</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>退化版（直接阶跃）</td>
+<td>51.69</td>
+<td>1.330</td>
+<td>10.18</td>
+<td>7.34</td>
+<td>3.42</td>
+<td>0.0074</td>
+<td>0.754</td>
+<td>稳定</td>
+</tr>
+<tr>
+<td>改进版（加速度限幅平滑）</td>
+<td><strong>45.00</strong></td>
+<td><strong>1.288</strong></td>
+<td><strong>10.11</strong></td>
+<td><strong>7.03</strong></td>
+<td>3.84</td>
+<td><strong>0.0070</strong></td>
+<td>0.754</td>
+<td>稳定</td>
+</tr>
+</tbody>
+</table>
+<p>在突变反向阶段（<code>t = 5.5 s</code>），加速度限幅平滑将关节<strong>峰值力矩降低 12.9%</strong>（<code>51.69 → 45.00 N·m</code>），<strong>力矩抖动 RMS 降低 3.2%</strong>（<code>1.330 → 1.288 N·m</code>），骨盆高度波动标准差降低 <code>5.4%</code>。</p>
+<p><img alt="阶跃变速指令平滑消融对比" src="image/05_smooth_ablation.png"/></p>
+<h3 id="82-实验-b横向外力冲击抗扰动评测8-s--组">8.2 实验 B：横向外力冲击抗扰动评测（8 s / 组）</h3>
+<p>在稳态行走（<code>cmd = (0.5, 0, 0)</code>）的第 <code>3.0 s</code> 对骨盆施加持续 <code>0.15 s</code> 的侧向脉冲力，扫描 <code>0 / 80 / 150 / 220 N</code> 四档推力（恢复时间定义为推力结束后 <code>|Roll|</code> 连续 <code>0.5 s</code> 保持在 <code>5°</code> 以内所需时间）：</p>
+<table>
+<thead>
+<tr>
+<th>侧向推力 (N)</th>
+<th><code>\|vy\|max</code> (m/s)</th>
+<th><code>\|Roll\|max</code> (°)</th>
+<th><code>Z_min</code> (m)</th>
+<th>恢复时间 (s)</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>0.156</td>
+<td>3.58</td>
+<td>0.763</td>
+<td>0.01</td>
+<td>稳定恢复</td>
+</tr>
+<tr>
+<td>80</td>
+<td>0.616</td>
+<td>7.73</td>
+<td>0.746</td>
+<td>0.47</td>
+<td>稳定恢复</td>
+</tr>
+<tr>
+<td>150</td>
+<td>1.470</td>
+<td>12.93</td>
+<td>0.722</td>
+<td>0.67</td>
+<td>稳定恢复</td>
+</tr>
+<tr>
+<td>220</td>
+<td>1.544</td>
+<td>143.71</td>
+<td>0.058</td>
+<td>-</td>
+<td>失稳跌倒</td>
+</tr>
+</tbody>
+</table>
+<p>结果显示：预训练策略可在 <code>0.47 s</code> 内从 <code>80 N</code> 侧向冲击中恢复、在 <code>0.67 s</code> 内从 <code>150 N</code> 强冲击中恢复；在 <code>220 N</code> 脉冲（持续 <code>0.15 s</code>，冲量 <code>33 N·s</code>）下超出抗扰动边界并失稳跌倒，清晰界定了当前策略的安全边界。</p>
+<p><img alt="横向外力冲击抗扰动评测" src="image/06_push_recovery.png"/></p>
+<h2 id="9-常见问题">9. 常见问题</h2>
 <ul>
 <li><strong>首次运行下载 STL 网格失败或超时</strong>：国内直连 <code>raw.githubusercontent.com</code> 可能较慢，可先开启 Steam++（Watt Toolkit）或其他代理后重新运行 <code>python download_assets.py</code>；也可以手动将 <code>unitreerobotics/unitree_rl_gym</code> 仓库中 <code>resources/robots/g1_description/meshes/</code> 下的对应 <code>.STL</code> 文件复制到 <code>src/g1_locomotion/assets/g1_description/meshes/</code>。</li>
 <li><strong>提示 <code>Image width 1280 &gt; framebuffer width 640</code></strong>：<code>main.py</code> 已在创建离屏渲染器前自动扩充 <code>m.vis.global_.offwidth/offheight</code>，无需手动修改 <code>scene.xml</code>。</li>
 <li><strong>PyTorch 加载 <code>motion.pt</code></strong>：本模块通过 <code>torch.jit.load(..., map_location="cpu")</code> 在 CPU 上运行轻量策略网络，无需 GPU / CUDA 环境，避免不同显卡驱动导致的兼容问题。</li>
 </ul>
-<h2 id="9-开源来源与参考">9. 开源来源与参考</h2>
+<h2 id="10-开源来源与参考">10. 开源来源与参考</h2>
 <ul>
 <li>上游复现仓库：<a href="https://github.com/unitreerobotics/unitree_rl_gym">unitreerobotics/unitree_rl_gym</a>（BSD-3-Clause）</li>
 <li>物理仿真引擎：<a href="https://github.com/google-deepmind/mujoco">google-deepmind/mujoco</a></li>
