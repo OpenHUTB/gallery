@@ -1,9 +1,12 @@
 import json
 import unittest
+from tempfile import TemporaryDirectory
 from pathlib import Path
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 import airsim
+import cv2
+import numpy as np
 
 from main import fly, load_plan
 
@@ -62,6 +65,34 @@ class FlightTests(unittest.TestCase):
         self.state.kinematics_estimated.position = airsim.Vector3r()
         self.state.kinematics_estimated.linear_velocity = airsim.Vector3r()
         return True
+
+    def test_waypoint_photos(self):
+        self.state.kinematics_estimated.linear_velocity = airsim.Vector3r()
+        image = np.full((8, 12, 3), 128, dtype=np.uint8)
+        png = cv2.imencode(".png", image)[1].tobytes()
+        self.client.simGetImage.side_effect = [None, png, png]
+        with TemporaryDirectory() as folder, patch("main.time.sleep"):
+            fly(self.client, 2, self.route, output=folder)
+            files = sorted(Path(folder).glob("*/*.png"))
+            self.assertEqual([p.name for p in files], ["waypoint_001.png", "waypoint_002.png"])
+            self.assertTrue(all(p.read_bytes() == png for p in files))
+            self.assertEqual(self.client.simGetImage.call_count, 3)
+
+    def test_camera_failure_lands(self):
+        self.state.kinematics_estimated.linear_velocity = airsim.Vector3r()
+        self.client.simGetImage.return_value = b"bad"
+        with TemporaryDirectory() as folder, patch("main.time.sleep"):
+            with self.assertRaisesRegex(RuntimeError, "未获取到有效图像"):
+                fly(self.client, 2, self.route, output=folder)
+            self.assertFalse(list(Path(folder).rglob("*.png")))
+        self.client.landAsync.assert_called_once()
+        self.client.enableApiControl.assert_called_with(False)
+
+    def test_moving_drone_cannot_take_photo(self):
+        self.state.kinematics_estimated.linear_velocity = airsim.Vector3r(1, 0, 0)
+        with TemporaryDirectory() as folder, self.assertRaisesRegex(RuntimeError, "悬停超时"):
+            fly(self.client, 2, self.route, output=folder)
+        self.client.simGetImage.assert_not_called()
 
     def test_flight_and_release(self):
         fly(self.client, 1.5, self.route, record=True)
