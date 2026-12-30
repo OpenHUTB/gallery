@@ -97,8 +97,8 @@ python main.py --host 127.0.0.1 --port 2000 --duration 180
 3. 生成特斯拉 Model 3 自车、10 辆自动驾驶社会车辆和车载 RGB 相机。
 4. 将 CARLA 图像转换为 NumPy 数组并送入 YOLOv8。
 5. 根据车辆位置和前方航点计算转向角。
-6. 综合红灯状态、前方标志牌距离和 YOLO 检测结果生成制动决策。
-7. 每个控制周期只下发一次 `VehicleControl`，避免油门覆盖刹车。
+6. 综合红灯状态、当前车速、前方标志牌距离和 YOLO 检测结果生成制动决策。
+7. 每个控制周期只下发一次 `VehicleControl`，刹车力度随车速和剩余距离变化，避免油门覆盖刹车。
 8. 到达运行时长、用户按 `Esc` 或关闭 Pygame 窗口后，清理所有生成的 actor。
 
 ## 5. 控制逻辑
@@ -121,23 +121,37 @@ angle = math.acos(
 满足以下任一条件时进入制动状态：
 
 - 车辆前方交通灯为红灯；
-- 前方最近标志牌的水平距离小于 15 米；
+- 前方最近标志牌进入按当前车速计算的安全制动距离；
 - YOLO 检测到类别为 `stop sign`、置信度大于 0.5 的目标。
+
+动态制动距离采用简化公式：
+
+```text
+安全距离 = 2.5 m
+舒适减速度 = 3.0 m/s²
+制动触发距离 = 安全距离 + 车速² / (2 × 舒适减速度)
+```
+
+触发距离限制在 `5–22 m`。制动后，程序根据剩余距离和当前速度估算所需减速度，并把刹车输入限制在 `0.2–1.0`：距离越近、速度越高，刹车力度越大。
 
 核心判断如下：
 
 ```python
-if traffic_light is not None and traffic_light.state == carla.TrafficLightState.Red:
-    return True, "traffic light RED"
-
+speed = get_vehicle_speed(vehicle)
 distance = nearest_sign_ahead(vehicle, signs)
-if distance < 15.0:
-    return True, "sign {:.1f} m ahead".format(distance)
+threshold = adaptive_stop_distance(speed)
+
+if distance < threshold:
+    brake_value = brake_input_for_distance(speed, distance)
+    reason = "sign {:.1f} m ahead, threshold {:.1f} m".format(
+        distance, threshold)
 ```
+
+红灯和 YOLO 停车标志使用独立的紧急制动力度，最低为 `0.45`，高速时可达到 `1.0`。
 
 ### 5.3 单帧控制指令
 
-原始版本可能在同一帧先设置油门，再设置刹车，导致刹车被覆盖。当前版本每个周期只构造一次控制对象：
+原始版本可能在同一帧先设置油门，再设置刹车，导致刹车被覆盖。当前版本每个周期只构造一次控制对象，并写入渐进刹车力度：
 
 ```python
 control = carla.VehicleControl()
@@ -145,7 +159,7 @@ control.steer = steer
 
 if brake:
     control.throttle = 0.0
-    control.brake = 1.0
+    control.brake = brake_value
 else:
     control.throttle = 0.5
     control.brake = 0.0
@@ -186,6 +200,19 @@ vehicle.apply_control(control)
 
 红灯判断也能够触发制动逻辑。运行结束后，脚本会尝试销毁车辆、相机、交通参与者和标志牌。
 
+加入动态制动距离后，终端会同时输出触发阈值和刹车百分比：
+
+```text
+[BRAKE] sign 21.8 m ahead, threshold 22.0 m
+(speed 39.9 km/h, brake 40%)
+
+[BRAKE] sign 15.0 m ahead, threshold 15.1 m
+(speed 31.0 km/h, brake 38%)
+
+[BRAKE] traffic light RED
+(speed 24.5 km/h, brake 86%)
+```
+
 ## 8. 相对原始项目的修改
 
 1. **替换不可用的标志牌蓝图。**  
@@ -206,6 +233,9 @@ vehicle.apply_control(control)
 6. **统一运行入口和路径查找。**  
    模型路径优先读取 `YOLO_MODEL_PATH`，其次查找模块内 `models/yolov8n.pt`，并兼容旧项目目录。CARLA 连接支持等待重试，运行时长和连接参数可通过命令行传入。
 
+7. **增加车速自适应制动。**  
+   固定 `15 m` 阈值升级为随车速变化的制动距离，并根据剩余距离和所需减速度调整刹车输入，减少低速过早刹车和高速制动余量不足的问题。
+
 ## 9. 已知限制
 
 - 替代标志牌不是真实 STOP 标志资产，视觉语义与交通标志不完全一致。
@@ -217,7 +247,7 @@ vehicle.apply_control(control)
 ## 10. 后续改进
 
 - 使用真实交通标志数据集训练或微调检测模型。
-- 接入 OCR 模块识别限速数字，并根据车速、制动距离和加速度设计纵向控制。
+- 当前已加入基于车速、距离和简化减速度模型的纵向控制；后续可接入 PID、ACC 或车辆真实加速度反馈，并增加 OCR 限速识别。
 - 增加 CSV/JSON 日志，记录时间、车速、目标距离、刹车状态、YOLO 类别和置信度。
 - 增加连续运行录屏、统计图表和多场景对比实验。
 - 若扩展到无人机或空地协同，应拆分到独立模块，例如 `vehicle_tracking` 或 `drone_following`，避免模块名过于宽泛。

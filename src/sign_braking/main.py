@@ -5,8 +5,9 @@
         (static.prop.streetsign / streetsign01 / streetsign04 / busstop)，
         按道路右侧 4 m 摆放 8 个，作为标志牌替身。
 
-改动 2：刹车判据由"YOLO 识别 stop 文本"改为"前方最近标志牌 < 15 m 刹车"。
-        YOLO 仍每帧运行并打印结果，但不再驱动控制（COCO 模型在 CARLA 画面上检不出 stop sign）。
+改动 2：刹车判据由固定 15 m 阈值升级为按车速计算的动态距离阈值，
+        并根据剩余距离和速度渐进调整刹车力度；YOLO 停车标志结果仍作为辅助判据。
+        YOLO 仍每帧运行并打印结果，但在 CARLA 合成画面上的识别结果不稳定。
 
 改动 3：控制指令每帧只下发一次（原始写法在同一帧里先 throttle 后 brake，油门会把刹车覆盖掉）。
 
@@ -32,7 +33,12 @@ SIGN_CANDIDATES = [
     "static.prop.streetsign04",
     "static.prop.busstop",
 ]
-STOP_DISTANCE_M = 15.0
+MIN_STOP_DISTANCE_M = 5.0
+MAX_STOP_DISTANCE_M = 22.0
+SAFE_DISTANCE_M = 2.5
+COMFORT_DECEL_MPS2 = 3.0
+MAX_BRAKE_DECEL_MPS2 = 8.0
+MIN_BRAKE_INPUT = 0.2
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -122,21 +128,56 @@ def nearest_sign_ahead(vehicle, signs):
     return best
 
 
-def should_brake(vehicle, detected_signs, signs):
-    """返回 (是否刹车, 原因)。只做判断，不下发控制。"""
+def get_vehicle_speed(vehicle):
+    velocity = vehicle.get_velocity()
+    return math.sqrt(velocity.x ** 2 + velocity.y ** 2 + velocity.z ** 2)
+
+
+def adaptive_stop_distance(speed):
+    """车速越高，提前制动距离越长；低速时避免过早刹停。"""
+    braking_distance = speed ** 2 / (2.0 * COMFORT_DECEL_MPS2)
+    return max(MIN_STOP_DISTANCE_M,
+               min(MAX_STOP_DISTANCE_M, SAFE_DISTANCE_M + braking_distance))
+
+
+def brake_input_for_distance(speed, distance):
+    """根据剩余距离和当前速度估算渐进刹车力度。"""
+    gap = max(distance - SAFE_DISTANCE_M, 0.5)
+    required_decel = speed ** 2 / (2.0 * gap)
+    return max(MIN_BRAKE_INPUT,
+               min(1.0, required_decel / MAX_BRAKE_DECEL_MPS2))
+
+
+def emergency_brake_input(speed):
+    return max(0.45, min(1.0, speed / 8.0))
+
+
+def evaluate_braking(vehicle, detected_signs, signs):
+    """返回 (是否刹车, 原因, 刹车力度, 前方距离)。只做判断，不下发控制。"""
+    speed = get_vehicle_speed(vehicle)
+
     traffic_light = vehicle.get_traffic_light()
     if traffic_light is not None and traffic_light.state == carla.TrafficLightState.Red:
-        return True, "traffic light RED"
+        return (True, "traffic light RED",
+                emergency_brake_input(speed), None)
 
-    dist = nearest_sign_ahead(vehicle, signs)
-    if dist < STOP_DISTANCE_M:
-        return True, "sign {:.1f} m ahead".format(dist)
+    distance = nearest_sign_ahead(vehicle, signs)
+    if math.isinf(distance):
+        distance = None
+    else:
+        threshold = adaptive_stop_distance(speed)
+        if distance < threshold:
+            brake_value = brake_input_for_distance(speed, distance)
+            reason = "sign {:.1f} m ahead, threshold {:.1f} m".format(
+                distance, threshold)
+            return True, reason, brake_value, distance
 
     for sign, conf, _ in detected_signs:
         if "stop" in sign.lower() and conf > 0.5:
-            return True, "yolo stop sign {:.2f}".format(conf)
+            return (True, "yolo stop sign {:.2f}".format(conf),
+                    emergency_brake_input(speed), distance)
 
-    return False, "cruising"
+    return False, "cruising", 0.0, distance
 
 
 def spawn_roadside_signs(world, blueprint_library):
@@ -265,24 +306,24 @@ def main(host="localhost", port=2000, duration=120.0):
             if image_surface[0] is not None:
                 detected_signs = detect_traffic_signs(image_surface[0])
 
-            brake, reason = should_brake(vehicle, detected_signs, signs)
+            brake, reason, brake_value, _ = evaluate_braking(
+                vehicle, detected_signs, signs)
 
             # 每帧只下发一次控制，避免油门把刹车覆盖掉
             control = carla.VehicleControl()
             control.steer = steer
             if brake:
                 control.throttle = 0.0
-                control.brake = 1.0
+                control.brake = brake_value
             else:
                 control.throttle = 0.5
                 control.brake = 0.0
             vehicle.apply_control(control)
 
             if reason != last_reason:
-                velocity = vehicle.get_velocity()
-                speed = math.sqrt(velocity.x ** 2 + velocity.y ** 2 + velocity.z ** 2) * 3.6
-                print("[{}] {} (speed {:.1f} km/h)".format(
-                    "BRAKE" if brake else "DRIVE", reason, speed))
+                speed = get_vehicle_speed(vehicle) * 3.6
+                print("[{}] {} (speed {:.1f} km/h, brake {:.0%})".format(
+                    "BRAKE" if brake else "DRIVE", reason, speed, brake_value))
                 last_reason = reason
 
             if image_surface[0] is not None:
