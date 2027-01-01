@@ -18,6 +18,7 @@ title: 主页
     - [交通标志检测与可靠制动](#sign_braking)
     - [无人机航点飞行与图像采集](#waypoint_capture)
     - [自适应巡航控制](#adaptive_cruise)
+    - [无人机颜色目标识别与跟随](#color_following)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -55,6 +56,10 @@ title: 主页
 ### 1.1 [__自适应巡航控制__](./adaptive_cruise/README.md) <span id="adaptive_cruise"></span>
 
 基于 CARLA 0.9.13/0.9.15、PPO 强化学习、语义分割 CNN、YOLOv8 与 UFLD 车道线检测的端到端自适应巡航控制（ACC）模块：包含统一运行入口、权重下载脚本、控制架构说明与多模态运行效果图。
+
+### 1.1 [__无人机颜色目标识别与跟随__](./color_following/README.md) <span id="color_following"></span>
+
+基于 HSV 颜色分割的 AirSim 无人机目标识别与跟随：颜色分割、视觉伺服闭环跟随、目标丢失保护与逐帧飞行日志。
 
 * mermaid 图表渲染支持
 

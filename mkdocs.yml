@@ -65,6 +65,7 @@ nav:
 - 交通标志检测与可靠制动: 'sign_braking/README.md'
 - 无人机航点飞行与图像采集: 'waypoint_capture/README.md'
 - 自适应巡航控制: 'adaptive_cruise/README.md'
+- 无人机颜色目标识别与跟随: 'color_following/README.md'
 
 # - mdx_math 用于行内公式显示
 markdown_extensions:
