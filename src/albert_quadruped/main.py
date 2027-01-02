@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import time
 from pathlib import Path
 
@@ -131,11 +132,13 @@ def resolve_capture_plan(
     camera_arg: str,
     trunk_id: int,
 ) -> dict[int, tuple[str, str | mujoco.MjvCamera]]:
-    """构造 3 帧关键截图时刻与对应相机配置。"""
-    last_idx = max(0, total_steps - 1)
-    step_start = min(max(0, int(round(0.02 * total_steps)) - 1), last_idx)
-    step_mid = min(max(step_start, total_steps // 2 - 1), last_idx)
-    step_end = min(max(step_mid, int(round(0.90 * total_steps)) - 1), last_idx)
+    """构造 3 帧关键截图时刻（严格递增）与对应相机配置。"""
+    if total_steps < 3:
+        raise ValueError("启用 --save-frames 保存 3 张关键帧时，仿真至少需要 3 个控制步（--duration >= 0.03）")
+
+    step_start = min(max(0, int(round(0.02 * total_steps)) - 1), total_steps - 3)
+    step_mid = min(max(step_start + 1, total_steps // 2 - 1), total_steps - 2)
+    step_end = min(max(step_mid + 1, int(round(0.90 * total_steps)) - 1), total_steps - 1)
 
     if camera_arg == "auto":
         return {
@@ -223,10 +226,10 @@ def run_headless(
     capture_plan: dict[int, tuple[str, str | mujoco.MjvCamera]] = {}
 
     if save_frames_dir is not None:
+        capture_plan = resolve_capture_plan(model, total_steps, camera_arg, trunk_id)
         save_frames_dir.mkdir(parents=True, exist_ok=True)
         model.vis.global_.offwidth = max(int(model.vis.global_.offwidth), FRAME_WIDTH)
         model.vis.global_.offheight = max(int(model.vis.global_.offheight), FRAME_HEIGHT)
-        capture_plan = resolve_capture_plan(model, total_steps, camera_arg, trunk_id)
         renderer = mujoco.Renderer(model, height=FRAME_HEIGHT, width=FRAME_WIDTH)
 
     t_wall0 = time.perf_counter()
@@ -271,11 +274,12 @@ def run_interactive(
     t_wall0 = time.perf_counter()
 
     with mujoco.viewer.launch_passive(model, data) as viewer:
-        viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
-        viewer.cam.trackbodyid = trunk_id
-        viewer.cam.distance = 0.45
-        viewer.cam.azimuth = 135.0
-        viewer.cam.elevation = -22.0
+        with viewer.lock():
+            viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+            viewer.cam.trackbodyid = trunk_id
+            viewer.cam.distance = 0.45
+            viewer.cam.azimuth = 135.0
+            viewer.cam.elevation = -22.0
         viewer.sync()
 
         for step_idx in range(total_steps):
@@ -303,10 +307,10 @@ def run_interactive(
 def main() -> None:
     args = parse_args()
 
-    if args.duration <= 0.0:
-        raise ValueError("--duration 必须大于 0")
-    if args.friction is not None and args.friction <= 0.0:
-        raise ValueError("--friction 必须大于 0")
+    if not math.isfinite(args.duration) or args.duration <= 0.0:
+        raise ValueError("--duration 必须为大于 0 的有限数值")
+    if args.friction is not None and (not math.isfinite(args.friction) or args.friction <= 0.0):
+        raise ValueError("--friction 必须为大于 0 的有限数值")
     if not args.xml.is_file():
         raise FileNotFoundError(f"未找到 MuJoCo XML 模型文件：{args.xml}")
     if args.save_frames is not None and not args.headless:

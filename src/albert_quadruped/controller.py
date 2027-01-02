@@ -43,17 +43,6 @@ DELTA_LIMIT = 0.05
 FALL_Z_THRESHOLD = 0.03
 FALL_PITCH_DEG = 45.0
 
-JOINT_NAMES = (
-    "FL_hip",
-    "FL_knee",
-    "FR_hip",
-    "FR_knee",
-    "RL_hip",
-    "RL_knee",
-    "RR_hip",
-    "RR_knee",
-)
-
 INIT_POSE = np.array([HIP_INIT, KNEE_INIT] * 4, dtype=np.float32)
 JOINT_LO = np.array([HIP_INIT - DELTA_HIP, KNEE_INIT - DELTA_KNEE] * 4, dtype=np.float32)
 JOINT_HI = np.array([HIP_INIT + DELTA_HIP, KNEE_INIT + DELTA_KNEE] * 4, dtype=np.float32)
