@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../img/favicon.ico" rel="shortcut icon"/>
+<title>无人机颜色目标识别与跟随 - OpenHUTB 文档模板</title>
+<link href="../css/theme.css" rel="stylesheet"/>
+<link href="../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "\u65e0\u4eba\u673a\u989c\u8272\u76ee\u6807\u8bc6\u522b\u4e0e\u8ddf\u968f";
+        var mkdocs_page_input_path = "color_following/README.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href=".."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mkdocs/">mkdocs简介</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../gesture_control/">手势控制无人机</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../g1_locomotion/">宇树G1人形机器人行走</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../sign_braking/">交通标志检测与可靠制动</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../waypoint_capture/">无人机航点飞行与图像采集</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../adaptive_cruise/">自适应巡航控制</a>
+</li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal current" href="#">无人机颜色目标识别与跟随</a>
+<ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-运行环境">1. 运行环境</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-仓库目录结构">2. 仓库目录结构</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-安装步骤">3. 安装步骤</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-运行方法">4. 运行方法</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#5-颜色阈值与参数">5. 颜色阈值与参数</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#6-运行效果图">6. 运行效果图</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#7-相对原仓库的改进">7. 相对原仓库的改进</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#8-关键原理">8. 关键原理</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#9-实测数据分析">9. 实测数据分析</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#10-常见问题">10. 常见问题</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#11-来源">11. 来源</a>
+</li>
+</ul>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
+<li class="breadcrumb-item active">无人机颜色目标识别与跟随</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/color_following/README.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="基于-hsv-颜色分割的-airsim-无人机目标识别与跟随">基于 HSV 颜色分割的 AirSim 无人机目标识别与跟随</h1>
+<p>本模块在开源项目 <a href="https://github.com/jimzers/drone-sim-rl">jimzers/drone-sim-rl</a> 的基础上复现并改进：无人机起飞并爬升到巡航高度，用前视相机实时抓图，通过 HSV 颜色阈值分割找到红色球形目标并取最大连通域的外接框，再按「目标框中心偏移 → 偏航/升降、目标框高度 → 前后速度」的闭环比例控制跟随目标；目标丢失时原地转向搜索，超时悬停退出，全程逐帧记录飞行日志。</p>
+<p>针对 AirSim 默认图元（<code>Sphere</code>/<code>Cube</code>/<code>Cylinder</code>）只有蓝灰色、场景里不一定有红色物体的问题，程序启动时会自动在机头前方生成一个贴了红色纹理（<code>assets/red_target.png</code>）的球体作为目标，并让它左右缓慢往复运动，从而在一台只有 AirSim 预编译场景的电脑上也能复现「识别 + 跟随」。</p>
+<h2 id="1-运行环境">1. 运行环境</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>版本 / 说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作系统</td>
+<td>Windows 10 / 11</td>
+</tr>
+<tr>
+<td>仿真器</td>
+<td>AirSim 1.8.1，实测场景为 <code>AirSimNH</code>（预编译版 <code>AirSimNH.exe</code>）；<code>Blocks</code> 场景接口一致，同样可用</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.12（实测）；3.9+ 理论可用</td>
+</tr>
+<tr>
+<td>主要依赖</td>
+<td><code>numpy</code>、<code>opencv-python</code>；AirSim Python 客户端及其依赖 <code>msgpack-rpc-python</code>、<code>backports.ssl_match_hostname</code>，见 <code>src/color_following/requirements.txt</code></td>
+</tr>
+<tr>
+<td>硬件</td>
+<td>普通笔记本即可，无需 GPU、无需额外相机</td>
+</tr>
+</tbody>
+</table>
+<p>说明：AirSim 抓图默认分辨率是 256×144。<code>main.py</code> 的最小目标面积会按分辨率自动缩放，所以不改分辨率也能跑；为了让截图/曲线更清晰，实测时用 <code>-settings</code> 指定了一个把前视相机设为 640×480 的配置文件（见第 3 节）。</p>
+<h2 id="2-仓库目录结构">2. 仓库目录结构</h2>
+<div class="highlight"><pre><span></span><code>.
+├──<span class="w"> </span>src/color_following/<span class="w">          </span><span class="c1"># 模块源代码</span>
+│<span class="w">   </span>├──<span class="w"> </span>main.py<span class="w">                   </span><span class="c1"># 一键运行入口（检测 + 控制 + 日志）</span>
+│<span class="w">   </span>├──<span class="w"> </span>requirements.txt<span class="w">          </span><span class="c1"># 依赖清单</span>
+│<span class="w">   </span>├──<span class="w"> </span>assets/
+│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>red_target.png<span class="w">        </span><span class="c1"># 目标球红色纹理（64×64 纯红 PNG）</span>
+│<span class="w">   </span>├──<span class="w"> </span>airsim_settings.json<span class="w">      </span><span class="c1"># 可选：把前视相机抓图分辨率设为 640×480 的场景配置</span>
+│<span class="w">   </span>├──<span class="w"> </span>README.md<span class="w">                 </span><span class="c1"># 简要运行说明</span>
+│<span class="w">   </span>└──<span class="w"> </span>.gitignore<span class="w">                </span><span class="c1"># 忽略 logs/、.venv/、__pycache__/</span>
+└──<span class="w"> </span>docs/
+<span class="w">    </span>└──<span class="w"> </span>color_following/<span class="w">          </span><span class="c1"># 本模块在线文档（与 src 下文件夹同名）</span>
+<span class="w">        </span>├──<span class="w"> </span>README.md<span class="w">             </span><span class="c1"># 本说明文档</span>
+<span class="w">        </span>└──<span class="w"> </span>image/
+<span class="w">            </span>├──<span class="w"> </span>01_target_scene.png<span class="w">   </span><span class="c1"># 实测前视画面（跟随中的目标球）</span>
+<span class="w">            </span>├──<span class="w"> </span>02_detection.png<span class="w">      </span><span class="c1"># 检测框 + HSV 掩码</span>
+<span class="w">            </span>└──<span class="w"> </span>03_log_curves.png<span class="w">     </span><span class="c1"># 实测日志曲线</span>
+</code></pre></div>
+<h2 id="3-安装步骤">3. 安装步骤</h2>
+<ol>
+<li>启动 AirSim 1.8.1 仿真场景并点击画面让仿真运行：</li>
+<li>本机实测用的是预编译 <code>AirSimNH</code>，并用 <code>-settings</code> 指定仓库里自带的 <code>airsim_settings.json</code> 把抓图分辨率提到 640×480：</li>
+</ol>
+<div class="highlight"><pre><span></span><code>D<span class="p">:</span><span class="nl">\AirSimNH\AirSimNH\WindowsNoEditor\AirSimNH.exe</span><span class="c1"> -settings="D:\shixun\gallery\src\color_following\airsim_settings.json"</span>
+</code></pre></div>
+<ul>
+<li>若自己的机器上是学校提供的 <code>Blocks</code>，直接运行 <code>Blocks.exe</code> / <code>run.bat</code> 即可（分辨率默认 256×144 也能跑，只是截图小一些），后面步骤完全相同。</li>
+</ul>
+<p><code>airsim_settings.json</code> 内容：</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"SeeDocsAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/Microsoft/AirSim/blob/main/docs/settings.md"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"SettingsVersion"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"SimMode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Multirotor"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"CameraDefaults"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"CaptureSettings"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nt">"ImageType"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Width"</span><span class="p">:</span><span class="w"> </span><span class="mi">640</span><span class="p">,</span><span class="w"> </span><span class="nt">"Height"</span><span class="p">:</span><span class="w"> </span><span class="mi">480</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<ol>
+<li>准备 Python 虚拟环境并安装依赖（国内网络建议加镜像和超时参数，默认 15 s 超时下大 wheel 容易断线）：</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>src<span class="se">\c</span>olor_following
+python<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
+.venv<span class="se">\S</span>cripts<span class="se">\a</span>ctivate
+pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt<span class="w"> </span>-i<span class="w"> </span>https://pypi.tuna.tsinghua.edu.cn/simple<span class="w"> </span>--timeout<span class="w"> </span><span class="m">120</span><span class="w"> </span>--retries<span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+<ol>
+<li>安装 AirSim Python 客户端及其通信依赖：</li>
+</ol>
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>msgpack-rpc-python<span class="w"> </span>backports.ssl_match_hostname<span class="w"> </span>-i<span class="w"> </span>https://pypi.tuna.tsinghua.edu.cn/simple
+</code></pre></div>
+<p>然后把 AirSim 安装目录下的 <code>PythonClient\airsim</code> 文件夹复制到 <code>.venv\Lib\site-packages\airsim</code>（或 <code>src\color_following\</code> 下，从该目录运行也能导入）。</p>
+<p>验证：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import airsim; print(airsim.__version__)"</span>
+</code></pre></div>
+<p>输出 <code>1.8.1</code> 即可。</p>
+<p>注意：<code>msgpack-rpc-python 0.4.1</code> 把 tornado 锁在 <code>tornado&lt;5</code>（实测装的是 4.5.3），不要手动升级 tornado；Python 3.12 下 tornado 4.5.3 需要 <code>backports.ssl_match_hostname</code> 才能 import，否则报 <code>ModuleNotFoundError: No module named 'backports'</code>。</p>
+<h2 id="4-运行方法">4. 运行方法</h2>
+<p>保持 AirSim 窗口开启，在 <code>src/color_following/</code> 目录下依次执行：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>main.py<span class="w"> </span>--no-fly<span class="w">                      </span><span class="c1"># 只连接并打印相机信息，确认连通</span>
+python<span class="w"> </span>main.py<span class="w"> </span>--debug<span class="w">                       </span><span class="c1"># 弹出检测窗口，ESC 退出，方便看检测框</span>
+python<span class="w"> </span>main.py<span class="w"> </span>--log<span class="w"> </span>logs/flight_log.csv<span class="w"> </span>--max-time<span class="w"> </span><span class="m">30</span><span class="w">   </span><span class="c1"># 跑 30 s 并记录逐帧日志</span>
+</code></pre></div>
+<p>程序依次完成：连接 AirSim → 必要时在机头前方 8 m、高 2 m 处生成红色目标球并贴红纹理 → 起飞 → 爬到 2.5 m 巡航高度 → 循环「移动目标球（左右摆动）→ 抓前视相机图像 → HSV 分割 + 最大连通域 → 比例控制输出前后/垂直速度与偏航角速度」→ 退出时悬停、释放控制、销毁自己生成的目标球。</p>
+<p>常用参数：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--camera</code></td>
+<td><code>0</code></td>
+<td>相机名，前视中心相机为 <code>0</code></td>
+</tr>
+<tr>
+<td><code>--alt</code></td>
+<td><code>2.5</code></td>
+<td>巡航高度（m）</td>
+</tr>
+<tr>
+<td><code>--vmax</code></td>
+<td><code>1.5</code></td>
+<td>最大水平跟踪速度（m/s）</td>
+</tr>
+<tr>
+<td><code>--wmax</code></td>
+<td><code>35</code></td>
+<td>最大偏航角速度（°/s）</td>
+</tr>
+<tr>
+<td><code>--zmax</code></td>
+<td><code>0.8</code></td>
+<td>最大垂直跟踪速度（m/s）</td>
+</tr>
+<tr>
+<td><code>--desired-h</code></td>
+<td><code>0.25</code></td>
+<td>期望目标框高度占画面高度的比例</td>
+</tr>
+<tr>
+<td><code>--kp-yaw</code> / <code>--kp-fwd</code> / <code>--kp-z</code></td>
+<td><code>1.0</code> / <code>1.5</code> / <code>1.0</code></td>
+<td>偏航 / 前后 / 垂直三个比例增益</td>
+</tr>
+<tr>
+<td><code>--min-area</code></td>
+<td><code>0</code>（自动）</td>
+<td>最小连通域面积；0 表示取画面像素数的 0.15%（640×480 为 461，256×144 为 55）</td>
+</tr>
+<tr>
+<td><code>--dt</code></td>
+<td><code>0.2</code></td>
+<td>控制周期（s）</td>
+</tr>
+<tr>
+<td><code>--lost-timeout</code></td>
+<td><code>3.0</code></td>
+<td>目标丢失后原地转向搜索的超时（s）</td>
+</tr>
+<tr>
+<td><code>--max-time</code></td>
+<td><code>0</code></td>
+<td>最长运行时间（s），0 不限</td>
+</tr>
+<tr>
+<td><code>--log</code></td>
+<td>空</td>
+<td>逐帧日志 CSV 路径</td>
+</tr>
+<tr>
+<td><code>--debug</code></td>
+<td>关</td>
+<td>弹出检测窗口（ESC 退出）</td>
+</tr>
+<tr>
+<td><code>--no-fly</code></td>
+<td>关</td>
+<td>只打印相机信息不起飞</td>
+</tr>
+<tr>
+<td><code>--no-spawn-target</code></td>
+<td>关</td>
+<td>不自动生成目标球，直接检测场景里已有的红色物体</td>
+</tr>
+<tr>
+<td><code>--target-name</code></td>
+<td><code>RedTarget</code></td>
+<td>目标球在场景里的名字</td>
+</tr>
+<tr>
+<td><code>--target-dist</code> / <code>--target-height</code></td>
+<td><code>8.0</code> / <code>2.0</code></td>
+<td>目标球生成在机头前方多远、高于起飞点多高（m）</td>
+</tr>
+<tr>
+<td><code>--target-sway</code> / <code>--target-period</code></td>
+<td><code>1.0</code> / <code>12.0</code></td>
+<td>目标球左右摆动幅度（m）与一个周期的时间（s），<code>--target-sway 0</code> 为静止目标</td>
+</tr>
+<tr>
+<td><code>--keep-target</code></td>
+<td>关</td>
+<td>退出时不销毁本程序生成的目标球</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-颜色阈值与参数">5. 颜色阈值与参数</h2>
+<p>目标球的红色来自 <code>assets/red_target.png</code>（纯红纹理），在 640×480 实测帧里对目标框内像素统计得到：H 的 5%/50%/95% 分位为 0 / 172 / 176，S 中位数 255，V 的 5%~95% 为 64~183。也就是说：</p>
+<ul>
+<li>受光的球面 H 接近 0~10，背光/阴影侧红色会偏到 168~180，所以红色必须用<strong>两段</strong> <code>H∈[0,12]</code> 与 <code>H∈[168,180]</code> 一起包住，否则球的一半会丢；</li>
+<li>背景是灰路面、灰房子、蓝天和绿树，S 都很低，所以 <code>S≥80</code> 就能把灰白背景基本滤掉；</li>
+<li>阴影处 V 会降到 60 左右，所以 <code>V≥60</code> 既滤掉近黑区域又保留球体暗部。</li>
+</ul>
+<p>最终阈值（<code>main.py</code> 顶部 <code>HSV_RANGES</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>区间</th>
+<th>H</th>
+<th>S</th>
+<th>V</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>红色段 1</td>
+<td>0 ~ 12</td>
+<td>80 ~ 255</td>
+<td>60 ~ 255</td>
+</tr>
+<tr>
+<td>红色段 2</td>
+<td>168 ~ 180</td>
+<td>80 ~ 255</td>
+<td>60 ~ 255</td>
+</tr>
+</tbody>
+</table>
+<p>其余处理参数：</p>
+<ul>
+<li>形态学开运算 <code>cv2.morphologyEx(mask, MORPH_OPEN, np.ones((5,5)))</code>：去掉落叶、路牌等零散小红点；</li>
+<li>最小面积：默认按画面像素的 0.15% 自动取（640×480→461 px，256×144→55 px）。实测 8 m 处球体在 640×480 下轮廓面积约 1029 px，3 m 处约 1.9 万 px，两端都有余量；</li>
+<li><code>--desired-h 0.25</code>：目标框高占画面 1/4 时停止前进。球直径约 1.5 m，640×480 下竖向焦距约 240 px，<code>d ≈ 240×1.5/(0.25×480) ≈ 3 m</code>，与实测稳定距离 2.7~3 m 一致。</li>
+</ul>
+<p>如果以后要把目标换成别的颜色（例如场景里自带的红色方块、橙色锥桶），只需改 <code>HSV_RANGES</code>，先跑 <code>--debug</code> 看掩码再起飞。</p>
+<h2 id="6-运行效果图">6. 运行效果图</h2>
+<p>跟随状态下的前视相机画面（无人机在 2.5 m 高度、距目标球约 2.7 m 处悬停跟踪）：</p>
+<p><img alt="跟随中的目标球" src="image/01_target_scene.png"/></p>
+<p><code>--debug</code> 对应的检测效果（绿色框为最大连通域外接框，黄点为框中心，右下角为 HSV 掩码）：</p>
+<p><img alt="检测框与掩码" src="image/02_detection.png"/></p>
+<p>实测日志曲线（<code>--log</code> 导出的 <code>flight_log.csv</code> 绘制，20 s 摆动目标）：</p>
+<p><img alt="实测日志曲线" src="image/03_log_curves.png"/></p>
+<h2 id="7-相对原仓库的改进">7. 相对原仓库的改进</h2>
+<ol>
+<li><strong>抓图方式</strong>：原仓库用 <code>np.fromstring(image_data_uint8, np.uint8)</code> 再 <code>np.reshape</code>、<code>np.flipud</code>，该函数在新版 NumPy 已弃用 → 现在用 <code>np.frombuffer</code> + <code>cv2.imdecode(buf, IMREAD_COLOR)</code> 直接解 PNG，颜色顺序和朝向一次到位，也兼容 NumPy 2.x。</li>
+<li><strong>控制方式</strong>：原仓库 <code>act_on_detection.py</code> 检测到红色后按固定角速度 85°/s 转 1 s、再盲飞 5 s，全程开环 → 现在用归一化中心偏差 <code>(cx, cy)</code> 和框高占比 <code>h_n</code> 做闭环比例控制，每 0.2 s 更新一次前后/垂直速度与偏航角速度，目标偏离后立刻修正。</li>
+<li><strong>检测逻辑</strong>：原仓库 <code>detect_red_color.py</code> 用「红色像素数 &gt; 700」判断有无目标、再用像素均值决定转向 → 现在用 <code>inRange</code> 两段红色阈值 + 5×5 开运算 + 最大外接轮廓 + 最小面积门限，能排除孤立噪点、给出目标框尺寸，并据此估算距离（用于前后速度）。</li>
+<li><strong>目标丢失处理</strong>：原仓库的 <code>while see_red</code> 一旦检测不到目标就原地停死、只能等目标重新出现 → 现在目标丢失时先左右转向搜索，超过 <code>--lost-timeout</code>（默认 3 s）悬停退出，日志记录 <code>found=0</code>，不会无限空转。</li>
+<li><strong>目标来源</strong>：原仓库依赖作者自己改过的 <code>jimzers/airsim-blocks</code> 场景里预置的红物体 → 现在默认在启动时用 <code>simSpawnObject</code> 生成球体并用 <code>simSetObjectMaterialFromTexture</code> 贴红纹理，并在飞行中让其左右摆动；同时保留 <code>--no-spawn-target</code>，场景里已有红色目标时可直接切换。</li>
+<li><strong>统一入口与参数化</strong>：原仓库是 <code>detect_red_color.py</code> / <code>act_on_detection.py</code> / <code>basic_movement_class.py</code> / <code>a_to_b.py</code> 几个零散脚本，相机名还不一致（<code>"0"</code> 和 <code>"front_left"</code>）→ 现在统一为 <code>main.py</code>，相机、速度限幅、增益、超时、目标位置等全部命令行参数化。</li>
+<li><strong>可复现的实测数据</strong>：新增逐帧 CSV 日志（时间、是否检出、偏差、框高占比、三轴指令、高度、偏航角）与配套曲线、三轮对比实验（静态目标 / 摆动目标 / 无目标）。</li>
+</ol>
+<h2 id="8-关键原理">8. 关键原理</h2>
+<ul>
+<li><strong>为什么用 HSV 不用 RGB</strong>：RGB 三通道同时受光照影响，同一红色物体在阴影和阳光下 RGB 差异很大；HSV 把色调 H 单独拿出来，红色目标无论在亮面还是暗面 H 都落在 0 附近或 180 附近，阈值分割更稳。OpenCV 中 H 取值范围是 0~180，红色横跨 0/180 两端，所以用两段 <code>inRange</code> 再按位或合并。</li>
+<li><strong>形态学开运算</strong>：先腐蚀后膨胀，去掉小于 5×5 结构的零散亮点，同时保持目标轮廓大小基本不变；<code>RETR_EXTERNAL</code> 只取外轮廓，<code>max(contours, key=cv2.contourArea)</code> 选最大连通域，<code>cv2.boundingRect</code> 得到外接框 <code>(x, y, w, h)</code>。</li>
+<li><strong>归一化偏差</strong>：</li>
+<li><code>cx = (x + w/2 - W/2) / (W/2)</code>，目标偏画面右侧为正，范围约 [-1, 1]；</li>
+<li><code>cy = (H/2 - (y + h/2)) / (H/2)</code>，目标偏画面上方为正（图像 y 向下，因此用 H/2 减去中心 y）；</li>
+<li><code>h_n = h / H</code>，目标框高度占画面高度比例，可近似反映距离的倒数（球体尺寸固定）。</li>
+<li><strong>比例控制律</strong>：</li>
+<li>偏航：<code>yaw_rate = clip(kp_yaw · wmax · cx, ±wmax)</code>，目标越偏右，向右偏航越快，同时限幅；</li>
+<li>前后：<code>vx = clip(kp_fwd · vmax · (h_des - h_n) / h_des, -0.5·vmax, vmax)</code>，目标太小（远）就前进、太大（近）就后退，后退速度限到前进上限的一半以防撞上目标；</li>
+<li>垂直：<code>vz = clip(kp_z · zmax · cy, ±zmax)</code>，目标偏上就上升、偏下就下降。</li>
+<li><strong>NED 坐标与指令接口</strong>：AirSim 用 NED（x 前、y 右、z 向下），所以目标高度 2 m 对应 <code>z ≈ -2</code>。高度指令 <code>z_cmd = z - vz·dt</code>：希望上升（<code>vz&gt;0</code>）时把目标 z 调小。<code>moveByVelocityZAsync(vx, 0, z_cmd, dt, DrivetrainType.MaxDegreeOfFreedom, YawMode(True, yaw_rate))</code> 表示「在 dt 秒内保持水平速度 <code>(vx, 0)</code>、高度伺服到 <code>z_cmd</code>，不约束机头方向，同时以 <code>yaw_rate</code>（°/s）主动偏航」；<code>YawMode(True, ...)</code> 第一参数为 <code>is_rate</code>，即第二参数按角速度解释。</li>
+<li><strong>目标球生成</strong>：AirSim 的 <code>Sphere</code> 资产默认是蓝灰色材质，所以生成后用 <code>simSetObjectMaterialFromTexture</code> 把纯红纹理贴上去（内部是 domain randomization 材质 + 漫反射贴图，球面 UV 会让红色随光照出现明暗，正好接近真实目标）；移动目标用 <code>simSetObjectPose(name, pose, teleport=True)</code> 每周期把 y 坐标按正弦更新。</li>
+</ul>
+<h2 id="9-实测数据分析">9. 实测数据分析</h2>
+<p>测试环境：AirSimNH 场景 + 640×480 相机，巡航高度 2.5 m，目标球直径 1.5 m、初始在机头前方 8 m、高 2 m。三轮日志均由 <code>python main.py --log ...</code> 生成：</p>
+<table>
+<thead>
+<tr>
+<th>轮次</th>
+<th>目标状态</th>
+<th>时长</th>
+<th>帧数</th>
+<th>检出率</th>
+<th>水平速度均值/峰值 (m/s)</th>
+<th><code>vx</code> 饱和次数</th>
+<th>平均 / 峰值 |偏航角速度| (°/s)</th>
+<th>平均 / 峰值 |cx|</th>
+<th>结束时框高占比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 静态目标</td>
+<td>不摆动</td>
+<td>13.8 s</td>
+<td>70</td>
+<td>100%</td>
+<td>0.34 / 1.43</td>
+<td>0</td>
+<td>0.0 / 0.1</td>
+<td>0.001 / 0.003</td>
+<td>0.250</td>
+</tr>
+<tr>
+<td>2 摆动目标</td>
+<td>±1 m，周期 12 s</td>
+<td>19.9 s</td>
+<td>100</td>
+<td>100%</td>
+<td>0.25 / 1.43</td>
+<td>0</td>
+<td>4.7 / 9.1</td>
+<td>0.136 / 0.259</td>
+<td>0.229</td>
+</tr>
+<tr>
+<td>3 无目标</td>
+<td>关闭目标生成</td>
+<td>2.8 s</td>
+<td>15</td>
+<td>0%</td>
+<td>0 / 0</td>
+<td>0</td>
+<td>25.0 / 25.0</td>
+<td>0 / 0</td>
+<td>0（3 s 超时悬停退出）</td>
+</tr>
+</tbody>
+</table>
+<p>说明（对应第 6 节曲线图）：</p>
+<ul>
+<li>第 1 轮体现了完整的进近过程：<code>h_ratio</code> 从初始 0.09 单调上升，约 4 s 后到达 0.25 并在 0.24~0.25 附近稳定，<code>vx</code> 从 1.43 m/s 线性衰减到 0，说明「框高 → 前后速度」这一环路的阻尼合适，没有过冲和速度振荡。</li>
+<li>第 2 轮里 <code>cx</code> 随目标左右摆动呈周期约 12 s 的正弦波动（峰值 0.26），<code>yaw_rate</code> 相位超前 <code>cx</code>（偏差大时转向快、回到中间时归零），无人机偏航角随之在 ±15° 之间摆动，<code>h_ratio</code> 始终保持在 0.23~0.28，没有出现目标丢失；检出率 100%，说明两段红色阈值对球体受光/背光面都覆盖。</li>
+<li>第 3 轮验证丢失保护：场景无红色物体时 <code>found=0</code> 连续 15 帧，程序先输出 <code>SEARCH</code> 的 ±25°/s 交替搜索指令（平均 |yaw_rate| 恰好 25.0），约 3 s 后触发 <code>[LOST] 目标丢失超过 3.0 s，悬停退出</code>，完整退出并释放控制。</li>
+<li>三轮 <code>vx</code> 饱和次数都是 0：初始 <code>h_ratio≈0.09</code>，对应 <code>vx = 1.5×1.5×(0.25-0.09)/0.25 ≈ 1.44 m/s</code>，已经接近但未超过 <code>--vmax=1.5</code> 的上限。</li>
+</ul>
+<p>可继续做的对比实验（换参数重跑即可）：<code>--kp-z 0</code>（去掉垂直通道，看目标上下偏移时的偏差）、<code>--lost-timeout 0</code>（不搜索立即退出）、<code>--target-sway 2.0 --target-period 8</code>（更快摆动下的跟踪误差）。</p>
+<h2 id="10-常见问题">10. 常见问题</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因 / 解决</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pip</code> 下载到一半 <code>ReadTimeoutError: HTTPSConnectionPool(host='files.pythonhosted.org'...)</code></td>
+<td>默认 15 s 超时太短，改用镜像并加长超时：<code>pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --timeout 120 --retries 10</code></td>
+</tr>
+<tr>
+<td><code>ModuleNotFoundError: No module named 'backports'</code></td>
+<td>Python 3.12 已删除 <code>ssl.match_hostname</code>，tornado 4.5.3 需要 <code>pip install backports.ssl_match_hostname</code></td>
+</tr>
+<tr>
+<td><code>No module named 'msgpackrpc'</code></td>
+<td>没装 <code>msgpack-rpc-python</code>，执行 <code>pip install msgpack-rpc-python -i https://pypi.tuna.tsinghua.edu.cn/simple</code>；同时把 tornado 保持在 4.x，升级到 6 会崩</td>
+</tr>
+<tr>
+<td><code>Cannot connect</code> / <code>Connection refused</code> / 卡在 <code>confirmConnection</code></td>
+<td>AirSim 场景没启动或窗口没点 Play；确认 <code>Get-NetTCPConnection -LocalPort 41451</code> 有 LISTENING</td>
+</tr>
+<tr>
+<td><code>No module named airsim</code></td>
+<td>没把 <code>PythonClient\airsim</code> 拷到 <code>site-packages</code> 或工作目录不对；在 <code>src\color_following</code> 下运行并确认 <code>python -c "import airsim"</code> 通过</td>
+</tr>
+<tr>
+<td>抓到的图是 256×144 太小，远处目标检测不到</td>
+<td>AirSim 默认抓图分辨率低；用 <code>-settings</code> 指定 640×480 配置（见第 3 节）。不改也能跑，<code>--min-area</code> 会自动按分辨率缩放</td>
+</tr>
+<tr>
+<td><code>--debug</code> 里天空/路面一片红、或者球没有红色</td>
+<td>阈值与画面不匹配，改 <code>HSV_RANGES</code>；另外确认 <code>[WARN] 贴红色纹理失败</code> 没有出现——纹理路径含中文或空格会导致 <code>simSetObjectMaterialFromTexture</code> 失败，把工程放到纯英文路径即可</td>
+</tr>
+<tr>
+<td>目标球是蓝灰色的</td>
+<td>AirSim 原生 <code>Sphere</code> 默认材质就是蓝灰色，纹理没贴上；检查 <code>assets/red_target.png</code> 是否存在、路径是否纯英文</td>
+</tr>
+<tr>
+<td>用 <code>--no-spawn-target</code> 后检测不到</td>
+<td>该参数要求场景里本身有红色物体；场景里没有时保持默认（自动生成目标球）</td>
+</tr>
+<tr>
+<td>重启 AirSim 后 <code>settings.json</code> 被改回默认</td>
+<td>该版本会把用户目录的 <code>Documents\AirSim\settings.json</code> 重写为默认内容，所以实测用 <code>-settings="绝对路径\airsim_settings.json"</code> 从命令行指定，不依赖用户目录文件</td>
+</tr>
+<tr>
+<td>跑完一轮后无人机落地 / 需要重跑</td>
+<td>脚本结束会 <code>hoverAsync</code> 再 <code>armDisarm(False)</code>，无人机会落地；重新起飞前在 AirSim 里用 Reset（或重新启动场景）即可</td>
+</tr>
+<tr>
+<td><code>PeriodicCallback</code> 报错、无人机对速度指令没反应</td>
+<td>检查 <code>enableApiControl</code>/<code>armDisarm</code> 和推进器是否解锁（F1 帮助里可远程控制模式）；本脚本每次启动都会自动 enable + arm</td>
+</tr>
+</tbody>
+</table>
+<h2 id="11-来源">11. 来源</h2>
+<ul>
+<li>原项目：<a href="https://github.com/jimzers/drone-sim-rl">jimzers/drone-sim-rl</a></li>
+<li>候选题目列表：<a href="https://openhutb.github.io/air_doc/third/used_by/">OpenHUTB AirSim 使用项目</a></li>
+<li>相关文档：<a href="https://openhutb.github.io/air_doc/object_detection">目标检测 API</a>、<a href="https://openhutb.github.io/air_doc/image_apis">图像 API</a></li>
+<li>仿真环境：<a href="https://microsoft.github.io/AirSim/">Microsoft AirSim 1.8.1</a></li>
+</ul></div>
+</div>
+</div><footer>
+<div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
+<a class="btn btn-neutral float-left" href="../adaptive_cruise/" title="自适应巡航控制"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+</div>
+<hr/>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2027</p>
+</div>
+</footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+<span><a href="../adaptive_cruise/" style="color: #fcfcfc">« 前一页</a></span>
+</span>
+</div>
+<script src="../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "..";</script>
+<script src="../js/theme_extra.js"></script>
+<script src="../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../js/umlconvert.js"></script>
+<script src="../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>
