@@ -1,0 +1,6 @@
+# road_segmentation 依赖（Python 3.10+，本机用 3.13.7 实测）
+numpy>=1.24
+pillow>=9.0
+torch>=2.0
+transformers>=4.40
+# carla：不通过 pip 装，由 OpenHUTB 自带（hutb/PythonAPI/carla/dist/hutb-*-win_amd64.whl 或 carla-*.whl）
