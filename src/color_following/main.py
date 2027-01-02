@@ -45,6 +45,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--kp-yaw", type=float, default=1.0, help="横向偏差 -> 偏航角速度 比例增益")
     p.add_argument("--kp-fwd", type=float, default=1.5, help="框高偏差 -> 前后速度 比例增益")
     p.add_argument("--kp-z", type=float, default=1.0, help="纵向偏差 -> 垂直速度 比例增益")
+    p.add_argument("--kd-yaw", type=float, default=4.0,
+                   help="横向偏差变化率 dcx/dt -> 偏航角速度 微分增益（s），0 表示退回纯比例控制")
+    p.add_argument("--dcx-alpha", type=float, default=0.3,
+                   help="偏差变化率的一阶低通系数（越小越平滑），防止检测框抖动被微分放大")
     p.add_argument("--min-area", type=int, default=0,
                    help="目标最小连通域面积（像素），0 表示按画面分辨率自动取 0.15%%（640x480 约 460，256x144 约 55）")
     p.add_argument("--dt", type=float, default=0.2, help="单个速度指令持续时长（s），即控制周期")
@@ -166,6 +170,8 @@ def main() -> None:
         t0 = time.time()
         frames = found_frames = 0
         lost_since = None
+        cx_prev = t_prev = None      # 上一帧的 cx 与时刻，用来算偏差变化率
+        prev_dcx = 0.0
         print(f"开始跟踪：alt={args.alt} m, vmax={args.vmax} m/s, wmax={args.wmax} deg/s")
 
         while args.max_time <= 0 or time.time() - t0 < args.max_time:
@@ -207,12 +213,23 @@ def main() -> None:
                 cx = (x + w / 2 - W / 2) / (W / 2)        # 目标偏右为正，[-1, 1]
                 cy = (H / 2 - (y + h / 2)) / (H / 2)      # 目标偏上为正，[-1, 1]
                 h_n = h / H
-                yaw_rate = float(np.clip(args.kp_yaw * args.wmax * cx, -args.wmax, args.wmax))
+                # 偏航用 PD：比例项看偏差有多大，微分项看目标横向跑得多快，提前转过去以减小跟随滞后
+                now = time.time()
+                dcx = 0.0
+                if cx_prev is not None and t_prev is not None:
+                    dcx = (cx - cx_prev) / max(now - t_prev, 1e-3)
+                dcx_f = args.dcx_alpha * dcx + (1.0 - args.dcx_alpha) * prev_dcx
+                prev_dcx = dcx_f
+                cx_prev, t_prev = cx, now
+                yaw_rate = float(np.clip(
+                    args.wmax * (args.kp_yaw * cx + args.kd_yaw * dcx_f), -args.wmax, args.wmax))
                 vx = float(np.clip(
                     args.kp_fwd * args.vmax * (args.desired_h - h_n) / args.desired_h,
                     -0.5 * args.vmax, args.vmax))
                 vz = float(np.clip(args.kp_z * args.zmax * cy, -args.zmax, args.zmax))
             else:
+                cx_prev = t_prev = None      # 丢失时清空微分状态，重新捕获后不继承旧的变化率
+                prev_dcx = 0.0
                 status = "SEARCH"
                 if lost_since is None:
                     lost_since = time.time()
