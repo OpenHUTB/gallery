@@ -19,6 +19,7 @@ title: 主页
     - [无人机航点飞行与图像采集](#waypoint_capture)
     - [自适应巡航控制](#adaptive_cruise)
     - [无人机颜色目标识别与跟随](#color_following)
+    - [可行驶区域语义分割](#road_segmentation)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -60,6 +61,10 @@ title: 主页
 ### 1.1 [__无人机颜色目标识别与跟随__](./color_following/README.md) <span id="color_following"></span>
 
 基于 HSV 颜色分割的 AirSim 无人机目标识别与跟随：颜色分割、视觉伺服闭环跟随、目标丢失保护与逐帧飞行日志。
+
+### 1.1 [__可行驶区域语义分割__](./road_segmentation/README.md) <span id="road_segmentation"></span>
+
+基于 SegFormer 的 OpenHUTB 无人车可行驶区域语义分割：RGB + 语义相机自动采集 5 种天气道路图像与标签，训练 SegFormer-B0 做 4 类分割（可行驶路面/人行道/障碍物/背景），并对比只晴天训练与全天气训练的天气鲁棒性。
 
 * mermaid 图表渲染支持
 
