@@ -1,0 +1,5 @@
+numpy>=1.24
+opencv-python>=4.8
+# AirSim 客户端二选一即可：
+#   1) pip install --no-build-isolation airsim==1.8.1
+#   2) 把学校 AirSim 安装包里的 PythonClient/airsim 目录放到 src/color_following/ 同级
