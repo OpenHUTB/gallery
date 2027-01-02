@@ -19,6 +19,7 @@ title: 主页
     - [无人机航点飞行与图像采集](#waypoint_capture)
     - [自适应巡航控制](#adaptive_cruise)
     - [无人机颜色目标识别与跟随](#color_following)
+    - [微型四足机器人步态控制](#albert_quadruped)
     - [播放视频](#videos)
 - [表格](#table)
     - [普通表格](#普通表格)
@@ -60,6 +61,10 @@ title: 主页
 ### 1.1 [__无人机颜色目标识别与跟随__](./color_following/README.md) <span id="color_following"></span>
 
 基于 HSV 颜色分割的 AirSim 无人机目标识别与跟随：颜色分割、视觉伺服闭环跟随、目标丢失保护与逐帧飞行日志。
+
+### 1.1 [__微型四足机器人步态控制__](./albert_quadruped/README.md) <span id="albert_quadruped"></span>
+
+基于预训练 PPO 策略与二阶增量（`ΔΔθ`）控制的 MuJoCo 微型四足机器人步态仿真：离线轻量资产、一键交互与无头截图、摩擦参数测试和 100 Hz 遥测日志。
 
 * mermaid 图表渲染支持
 

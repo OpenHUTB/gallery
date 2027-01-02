@@ -66,6 +66,7 @@ nav:
 - 无人机航点飞行与图像采集: 'waypoint_capture/README.md'
 - 自适应巡航控制: 'adaptive_cruise/README.md'
 - 无人机颜色目标识别与跟随: 'color_following/README.md'
+- 微型四足机器人步态控制: 'albert_quadruped/README.md'
 
 # - mdx_math 用于行内公式显示
 markdown_extensions:
