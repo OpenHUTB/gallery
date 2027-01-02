@@ -53,6 +53,8 @@ def parse_args() -> argparse.Namespace:
                    help="目标最小连通域面积（像素），0 表示按画面分辨率自动取 0.15%%（640x480 约 460，256x144 约 55）")
     p.add_argument("--dt", type=float, default=0.2, help="单个速度指令持续时长（s），即控制周期")
     p.add_argument("--lost-timeout", type=float, default=3.0, help="丢失后原地转向搜索的时长（s），超时悬停退出")
+    p.add_argument("--hold-frames", type=int, default=6,
+                   help="目标短暂丢失时先原地悬停等待的帧数（遮挡/检测闪烁时不立即扫视），0 表示丢失即搜索")
     p.add_argument("--max-time", type=float, default=0.0, help="最长运行时间（s），0 表示不限制")
     p.add_argument("--log", default="", help="逐帧日志 CSV 路径，留空不记录")
     p.add_argument("--debug", action="store_true", help="弹出检测窗口（ESC 退出）")
@@ -170,6 +172,7 @@ def main() -> None:
         t0 = time.time()
         frames = found_frames = 0
         lost_since = None
+        lost_frames = 0
         cx_prev = t_prev = None      # 上一帧的 cx 与时刻，用来算偏差变化率
         prev_dcx = 0.0
         print(f"开始跟踪：alt={args.alt} m, vmax={args.vmax} m/s, wmax={args.wmax} deg/s")
@@ -209,6 +212,7 @@ def main() -> None:
             if found:
                 found_frames += 1
                 lost_since = None
+                lost_frames = 0
                 x, y, w, h = box
                 cx = (x + w / 2 - W / 2) / (W / 2)        # 目标偏右为正，[-1, 1]
                 cy = (H / 2 - (y + h / 2)) / (H / 2)      # 目标偏上为正，[-1, 1]
@@ -230,14 +234,19 @@ def main() -> None:
             else:
                 cx_prev = t_prev = None      # 丢失时清空微分状态，重新捕获后不继承旧的变化率
                 prev_dcx = 0.0
-                status = "SEARCH"
+                lost_frames += 1
                 if lost_since is None:
                     lost_since = time.time()
                 if time.time() - lost_since > args.lost_timeout:
                     status = "HOVER"
                     print(f"[LOST] 目标丢失超过 {args.lost_timeout:.1f} s，悬停退出")
                     break
-                yaw_rate = 25.0 if int((time.time() - lost_since) / 2.0) % 2 == 0 else -25.0
+                if lost_frames <= args.hold_frames:
+                    # 短暂丢帧（被遮挡/检测闪烁）：原地悬停保持朝向，等目标重新出现再续上 PD
+                    status = "HOLD"
+                else:
+                    status = "SEARCH"
+                    yaw_rate = 25.0 if int((time.time() - lost_since) / 2.0) % 2 == 0 else -25.0
 
             z_cmd = z - vz * args.dt                 # NED：向上机动 -> z 减小
             client.moveByVelocityZAsync(
